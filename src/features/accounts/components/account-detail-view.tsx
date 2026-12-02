@@ -8,14 +8,13 @@ import {
   HiOutlineArrowDownTray,
   HiOutlineArrowLeft,
   HiOutlineArrowUpTray,
-  HiOutlineBuildingLibrary,
-  HiOutlineCreditCard,
   HiOutlinePencil,
   HiOutlinePlus,
   HiOutlinePresentationChartLine,
   HiOutlineWallet,
 } from "react-icons/hi2";
 import { toast } from "sonner";
+import { resolveIndianBank } from "@/shared/data/indian-banks";
 import {
   ASSET_CATEGORY_LABELS,
   formatMoney,
@@ -24,6 +23,7 @@ import {
 } from "@/shared/lib/format";
 import { usePreferences } from "@/shared/providers/preferences-provider";
 import { AppShell, type QuickAddKind } from "@/shared/ui/app-shell";
+import { BankLogoBadge } from "@/shared/ui/bank-logo";
 import { CardRoot } from "@/shared/ui/card";
 import { AccountModal } from "@/features/accounts/components/account-modal";
 import type { AccountDetailPayload } from "@/features/accounts/types";
@@ -65,10 +65,14 @@ export function AccountDetailView({
         body: JSON.stringify({ balance: numeric }),
       });
       if (!res.ok) throw new Error("Update failed");
-      const updated = await res.json();
+      const json = await res.json();
+      const updated = json.account ?? json;
       setDetail((prev) => ({
         ...prev,
-        account: { ...prev.account, balance: updated.balance },
+        account: {
+          ...prev.account,
+          balance: typeof updated.balance === "number" ? updated.balance : numeric,
+        },
       }));
       setAdjustOpen(false);
       toast.success("Account balance updated");
@@ -90,6 +94,7 @@ export function AccountDetailView({
   };
 
   const acc = detail.account;
+  const resolvedBank = resolveIndianBank(acc.bankSlug, acc.institution);
   const totalBrokerValue = acc.balance + acc.holdingsValue;
   const typeLabel =
     acc.groupType === "BROKER"
@@ -115,10 +120,17 @@ export function AccountDetailView({
             <h1 className="mt-1 font-display text-3xl text-[var(--foreground)]">
               {acc.name}
             </h1>
-            <p className="text-xs text-[var(--muted-foreground)]">
-              {typeLabel} · {acc.institution}
-              {acc.accountMask ? ` · ••••${acc.accountMask}` : ""}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+              <span>
+                {typeLabel} · {acc.institution}
+              </span>
+              {resolvedBank ? (
+                <span className="rounded bg-[var(--secondary)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--muted-foreground)]">
+                  {resolvedBank.slug}
+                </span>
+              ) : null}
+              {acc.accountMask ? <span>· ••••{acc.accountMask}</span> : null}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -205,21 +217,13 @@ export function AccountDetailView({
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-                  style={{
-                    backgroundColor: `${acc.accentColor}1A`,
-                    color: acc.accentColor,
-                  }}
-                >
-                  {acc.groupType === "CREDIT_CARD" ? (
-                    <HiOutlineCreditCard className="h-5 w-5" />
-                  ) : acc.groupType === "CASH" ? (
-                    <HiOutlineWallet className="h-5 w-5" />
-                  ) : (
-                    <HiOutlineBuildingLibrary className="h-5 w-5" />
-                  )}
-                </span>
+                <BankLogoBadge
+                  bankSlug={acc.bankSlug}
+                  institution={acc.institution}
+                  groupType={acc.groupType}
+                  accentColor={acc.accentColor}
+                  size="lg"
+                />
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                     Current Balance

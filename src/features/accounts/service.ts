@@ -1,4 +1,5 @@
 import { asc, desc, eq, sql } from "drizzle-orm";
+import { resolveIndianBank } from "@/shared/data/indian-banks";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { assets } from "@/shared/db/tables/assets";
@@ -60,6 +61,7 @@ export async function listAccounts(): Promise<ListAccountsResult> {
       type: a.type as AccountType,
       groupType,
       institution: a.institution,
+      bankSlug: a.bankSlug ?? resolveIndianBank(null, a.institution)?.slug ?? null,
       accountMask: a.accountMask,
       isDefault: a.isDefault,
       isEmergency: a.isEmergency,
@@ -102,12 +104,18 @@ export async function createAccount(data: CreateAccountInput) {
     await db.update(accounts).set({ isDefault: false });
   }
 
+  const resolvedSlug =
+    data.bankSlug?.trim().toLowerCase() ||
+    resolveIndianBank(null, data.institution)?.slug ||
+    null;
+
   await db.insert(accounts).values({
     id,
     name: data.name,
     type: data.type,
     groupType,
     institution: data.institution,
+    bankSlug: resolvedSlug,
     accountMask: data.accountMask ?? null,
     isDefault: data.isDefault,
     isEmergency: data.isEmergency,
@@ -143,6 +151,13 @@ export async function updateAccount(id: string, patch: UpdateAccountInput) {
 
   const nextType = patch.type ?? (existing.type as AccountType);
   const nextGroup = patch.groupType ?? (patch.type ? inferGroupType(nextType) : existing.groupType);
+  const nextInstitution = patch.institution ?? existing.institution;
+  const nextBankSlug =
+    patch.bankSlug !== undefined
+      ? patch.bankSlug
+      : patch.institution !== undefined
+        ? (resolveIndianBank(null, nextInstitution)?.slug ?? null)
+        : existing.bankSlug;
 
   await db
     .update(accounts)
@@ -150,7 +165,8 @@ export async function updateAccount(id: string, patch: UpdateAccountInput) {
       name: patch.name ?? existing.name,
       type: nextType,
       groupType: nextGroup,
-      institution: patch.institution ?? existing.institution,
+      institution: nextInstitution,
+      bankSlug: nextBankSlug,
       accountMask:
         patch.accountMask !== undefined ? patch.accountMask : existing.accountMask,
       isDefault: patch.isDefault !== undefined ? patch.isDefault : existing.isDefault,
@@ -226,6 +242,7 @@ export async function getAccountDetail(
       type: row.type as AccountType,
       groupType,
       institution: row.institution,
+      bankSlug: row.bankSlug ?? resolveIndianBank(null, row.institution)?.slug ?? null,
       accountMask: row.accountMask,
       isDefault: row.isDefault,
       isEmergency: row.isEmergency,

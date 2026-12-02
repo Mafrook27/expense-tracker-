@@ -7,6 +7,7 @@ export interface AccountItem {
   type: AccountType;
   groupType: AccountGroupType;
   institution: string;
+  bankSlug: string | null;
   accountMask: string | null;
   isDefault: boolean;
   isEmergency: boolean;

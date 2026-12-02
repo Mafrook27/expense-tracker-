@@ -74,6 +74,7 @@ async function bootstrapSchemaAndSeed() {
       type TEXT NOT NULL,
       group_type TEXT NOT NULL DEFAULT 'BANK',
       institution TEXT NOT NULL,
+      bank_slug TEXT,
       account_mask TEXT,
       is_default INTEGER NOT NULL DEFAULT 0,
       is_emergency INTEGER NOT NULL DEFAULT 0,
@@ -164,6 +165,10 @@ async function bootstrapSchemaAndSeed() {
     {
       name: "account_mask",
       alterSql: "ALTER TABLE accounts ADD COLUMN account_mask TEXT",
+    },
+    {
+      name: "bank_slug",
+      alterSql: "ALTER TABLE accounts ADD COLUMN bank_slug TEXT",
     },
     {
       name: "is_default",

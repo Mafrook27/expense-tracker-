@@ -20,6 +20,7 @@ export const createAccountSchema = z.object({
   type: accountTypeSchema,
   groupType: accountGroupTypeSchema.optional(),
   institution: z.string().trim().min(1, "Institution is required").max(80),
+  bankSlug: z.string().trim().max(16).nullable().optional(),
   accountMask: z.string().trim().max(8).nullable().optional(),
   isDefault: z.boolean().default(false),
   isEmergency: z.boolean().default(false),

@@ -6,6 +6,7 @@ export const accounts = sqliteTable("accounts", {
   type: text("type").notNull(), // SAVINGS | CHECKING | CREDIT_CARD | CASH | BROKER
   groupType: text("group_type").notNull().default("BANK"), // BANK | BROKER | CREDIT_CARD | CASH
   institution: text("institution").notNull(),
+  bankSlug: text("bank_slug"),
   accountMask: text("account_mask"),
   isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
   isEmergency: integer("is_emergency", { mode: "boolean" }).notNull().default(false),
