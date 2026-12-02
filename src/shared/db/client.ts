@@ -5,17 +5,36 @@ import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 import { seedDatabaseIfEmpty } from "./seed";
 
-const databaseUrl = process.env.DATABASE_URL || "file:./data/outlay.db";
+const remoteUrl = (
+  process.env.TURSO_DATABASE_URL ||
+  process.env.DATABASE_URL ||
+  ""
+).trim();
+
+const defaultLocalUrl = process.env.VERCEL
+  ? "file:/tmp/outlay.db"
+  : "file:./data/outlay.db";
+
+const databaseUrl = remoteUrl || defaultLocalUrl;
+
+const databaseAuthToken =
+  (
+    process.env.TURSO_AUTH_TOKEN ||
+    process.env.DATABASE_AUTH_TOKEN ||
+    ""
+  ).trim() || undefined;
 
 if (databaseUrl.startsWith("file:")) {
   const filePart = databaseUrl.slice("file:".length);
-  const fullPath = resolve(/*turbopackIgnore: true*/ process.cwd(), filePart);
+  const fullPath = filePart.startsWith("/")
+    ? filePart
+    : resolve(/*turbopackIgnore: true*/ process.cwd(), filePart);
   mkdirSync(dirname(fullPath), { recursive: true });
 }
 
 const client = createClient({
   url: databaseUrl,
-  authToken: process.env.DATABASE_AUTH_TOKEN || undefined,
+  authToken: databaseAuthToken,
 });
 
 export const db = drizzle(client, { schema });

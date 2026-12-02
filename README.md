@@ -29,6 +29,6 @@ Open `http://localhost:3000`. The local SQLite database (`./data/outlay.db`) is 
 
 ## Cloud Deployment (Vercel + Turso)
 
-1. Push to GitHub (`main`) and import the repository in Vercel.
-2. For persistent cloud storage, set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` (Turso/LibSQL) in Vercel Environment Variables.
-3. Locally, omit `DATABASE_URL` to use `./data/outlay.db` automatically.
+1. Push to GitHub (`main`) and import `Mafrook27/expense-tracker-` in Vercel. Rename the Vercel project to `outlay` or `expense-tracker` (avoiding the trailing hyphen) and click **Create Project** first to unlock integrations and deployment.
+2. Attach **Turso (Serverless SQLite)** from Vercel's Optional Integrations / Storage tab (auto-injects `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`) — or manually set `DATABASE_URL` and `DATABASE_AUTH_TOKEN`.
+3. Without Turso attached, Vercel boots cleanly on an ephemeral `/tmp/outlay.db` (demo mode, auto-seeded, resets on cold starts); locally, omitting database env vars uses `./data/outlay.db` automatically.
