@@ -32,3 +32,16 @@ Open `http://localhost:3000`. The local SQLite database (`./data/outlay.db`) is 
 1. Push to GitHub (`main`) and import `Mafrook27/expense-tracker-` in Vercel. Rename the Vercel project to `outlay` or `expense-tracker` (avoiding the trailing hyphen) and click **Create Project** first to unlock integrations and deployment.
 2. Attach **Turso (Serverless SQLite)** from Vercel's Optional Integrations / Storage tab (auto-injects `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`) — or manually set `DATABASE_URL` and `DATABASE_AUTH_TOKEN`.
 3. Without Turso attached, Vercel boots cleanly on an ephemeral `/tmp/outlay.db` (demo mode, auto-seeded, resets on cold starts); locally, omitting database env vars uses `./data/outlay.db` automatically.
+
+## Environments (Local / Staging / Production)
+
+- **Template:** [`.env.example`](.env.example) documents all variables cleanly without secrets.
+- **Local Development:** `.env.local` (gitignored) sets `NEXT_PUBLIC_APP_ENV="development"` and `DATABASE_URL="file:./data/outlay.db"` so local dev stays isolated from cloud Turso databases.
+- **Vercel Production Reference:** `.env.production.local` (gitignored, generated via `vercel env pull .env.production.local --environment=production`) stores non-secret config plus placeholders for Vercel Secrets (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`).
+- **Branch → Environment Mapping:**
+  - `staging` branch → **Vercel Preview** (`NEXT_PUBLIC_APP_ENV="staging"`) and GitHub `staging` environment.
+  - `main` branch → **Vercel Production** (`NEXT_PUBLIC_APP_ENV="production"`) and GitHub `production` environment.
+- **Separating Staging vs. Production Turso Databases:**
+  1. Keep your primary Turso integration (`database-orange-lantern`) scoped to **Production** in Vercel Project Settings.
+  2. Use a separate Turso database (e.g., `expense` or a Turso database branch `expense-staging`), create a Turso auth token, and assign `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` to **Preview** scope in Vercel (`vercel env add TURSO_DATABASE_URL --environment preview` / `vercel env add TURSO_AUTH_TOKEN --environment preview`).
+  3. Optionally mirror those secrets into GitHub `staging` and `production` environments (`gh secret set TURSO_DATABASE_URL --env staging`, etc.) for CI database tasks.

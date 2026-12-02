@@ -5,24 +5,33 @@ import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 import { seedDatabaseIfEmpty } from "./seed";
 
-const remoteUrl = (
-  process.env.TURSO_DATABASE_URL ||
-  process.env.DATABASE_URL ||
-  ""
-).trim();
+function cleanEnv(value: string | undefined): string {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed || trimmed === "[SENSITIVE]") return "";
+  return trimmed;
+}
 
-const defaultLocalUrl = process.env.VERCEL
-  ? "file:/tmp/outlay.db"
-  : "file:./data/outlay.db";
+function isValidDbUrl(value: string): boolean {
+  return /^(file:|libsql:|https?:|wss?:)/i.test(value);
+}
 
-const databaseUrl = remoteUrl || defaultLocalUrl;
+const tursoUrl = cleanEnv(process.env.TURSO_DATABASE_URL);
+const envDbUrl = cleanEnv(process.env.DATABASE_URL);
+const defaultLocalUrl =
+  process.env.VERCEL && process.platform !== "win32"
+    ? "file:/tmp/outlay.db"
+    : "file:./data/outlay.db";
+
+const databaseUrl = isValidDbUrl(tursoUrl)
+  ? tursoUrl
+  : isValidDbUrl(envDbUrl)
+    ? envDbUrl
+    : defaultLocalUrl;
 
 const databaseAuthToken =
-  (
-    process.env.TURSO_AUTH_TOKEN ||
-    process.env.DATABASE_AUTH_TOKEN ||
-    ""
-  ).trim() || undefined;
+  cleanEnv(process.env.TURSO_AUTH_TOKEN) ||
+  cleanEnv(process.env.DATABASE_AUTH_TOKEN) ||
+  undefined;
 
 if (databaseUrl.startsWith("file:")) {
   const filePart = databaseUrl.slice("file:".length);
