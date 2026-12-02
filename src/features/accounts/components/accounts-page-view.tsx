@@ -13,7 +13,6 @@ import {
   HiStar,
 } from "react-icons/hi2";
 import { toast } from "sonner";
-import { resolveIndianBank } from "@/shared/data/indian-banks";
 import { ACCOUNT_GROUP_LABELS, formatMoney } from "@/shared/lib/format";
 import { usePreferences } from "@/shared/providers/preferences-provider";
 import { AppShell, type QuickAddKind } from "@/shared/ui/app-shell";
@@ -71,14 +70,6 @@ export function AccountsPageView({
     }).filter((g) => g.members.length > 0);
   }, [items]);
 
-  const brokerTotal = useMemo(
-    () =>
-      items
-        .filter((a) => a.groupType === "BROKER")
-        .reduce((s, a) => s + a.balance + a.holdingsValue, 0),
-    [items]
-  );
-
   const handleDelete = async (acc: AccountItem) => {
     setMenuOpenId(null);
     try {
@@ -112,7 +103,15 @@ export function AccountsPageView({
               Accounts
             </h1>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Your Indian banks, brokers, credit cards, and cash wallets
+              Your banks, investments, cards and cash ·{" "}
+              <span className="tabular-nums">
+                Net liquid{" "}
+                {formatMoney(summary.netLiquid, {
+                  currency,
+                  mode: numberMode,
+                  masked: privacyMode,
+                })}
+              </span>
             </p>
           </div>
 
@@ -129,73 +128,11 @@ export function AccountsPageView({
           </button>
         </div>
 
-        {/* 3-Card Summary Strip */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <CardRoot className="p-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-              Net Liquid
-            </p>
-            <p className="mt-1 font-display text-2xl tabular-nums text-[var(--foreground)]">
-              {formatMoney(summary.netLiquid, {
-                currency,
-                mode: numberMode,
-                masked: privacyMode,
-              })}
-            </p>
-            <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-              {summary.count} {summary.count === 1 ? "account" : "accounts"} connected
-            </p>
-          </CardRoot>
-
-          <CardRoot className="p-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-              Liquid Cash
-            </p>
-            <p className="mt-1 font-display text-2xl tabular-nums text-[var(--primary)]">
-              {formatMoney(summary.liquidCash, {
-                currency,
-                mode: numberMode,
-                masked: privacyMode,
-              })}
-            </p>
-            <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-              Banks, brokers cash &amp; wallets
-            </p>
-          </CardRoot>
-
-          <CardRoot className="p-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-              {summary.creditCardDues > 0 ? "Credit Card Dues" : "Brokers & Holdings"}
-            </p>
-            <p
-              className={`mt-1 font-display text-2xl tabular-nums ${
-                summary.creditCardDues > 0
-                  ? "text-[var(--terracotta)]"
-                  : "text-[var(--foreground)]"
-              }`}
-            >
-              {formatMoney(
-                summary.creditCardDues > 0 ? summary.creditCardDues : brokerTotal,
-                {
-                  currency,
-                  mode: numberMode,
-                  masked: privacyMode,
-                }
-              )}
-            </p>
-            <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-              {summary.creditCardDues > 0
-                ? "Outstanding card balance"
-                : "Total broker account value"}
-            </p>
-          </CardRoot>
-        </div>
-
         {/* Account Groups */}
         {groups.length === 0 ? (
           <CardRoot className="py-12 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)]">
-              <HiOutlineBuildingLibrary className="h-6 w-6" />
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)]">
+              <HiOutlineBuildingLibrary className="h-5 w-5" />
             </span>
             <h2 className="mt-3 font-editorial text-lg font-semibold text-[var(--foreground)]">
               No accounts added yet
@@ -244,7 +181,7 @@ export function AccountsPageView({
                       <span className="text-sm font-semibold text-[var(--foreground)]">
                         {group.label}
                       </span>
-                      <span className="chip-pill tabular-nums text-[var(--muted-foreground)]">
+                      <span className="rounded bg-[var(--secondary)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--muted-foreground)]">
                         {group.members.length}
                       </span>
                     </div>
@@ -259,22 +196,19 @@ export function AccountsPageView({
                   </button>
 
                   {!isCollapsed ? (
-                    <div className="grid grid-cols-1 gap-3.5 border-t border-[var(--border)] bg-[var(--background)]/45 p-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] bg-[var(--background)]/35 p-4 md:grid-cols-2 lg:grid-cols-3">
                       {group.members.map((acc) => {
                         const totalDisplay =
                           acc.groupType === "BROKER"
                             ? acc.balance + acc.holdingsValue
                             : acc.balance;
-                        const resolvedBank = resolveIndianBank(
-                          acc.bankSlug,
-                          acc.institution
-                        );
 
                         return (
                           <div
                             key={acc.id}
+                            onClick={() => router.push(`/accounts/${acc.id}`)}
                             style={{ borderLeftColor: acc.accentColor }}
-                            className="surface-clay-interactive relative rounded-xl border-l-4 p-4"
+                            className="surface-clay-interactive relative cursor-pointer rounded-xl border-l-[3px] p-4"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex min-w-0 items-start gap-3">
@@ -287,42 +221,33 @@ export function AccountsPageView({
                                 />
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <Link
-                                      href={`/accounts/${acc.id}`}
-                                      className="truncate text-sm font-semibold text-[var(--foreground)] hover:text-[var(--primary)] hover:underline"
-                                    >
+                                    <span className="truncate text-sm font-semibold text-[var(--foreground)]">
                                       {acc.name}
-                                    </Link>
+                                    </span>
                                     {acc.isDefault ? (
-                                      <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-500/12 px-1.5 py-0.5 text-[10px] font-medium text-[#2563EB]">
+                                      <span className="inline-flex items-center gap-0.5 rounded bg-blue-500/12 px-1.5 py-0.5 text-[10px] font-medium text-[#2563EB]">
                                         <HiStar className="h-2.5 w-2.5" />
                                         Default
                                       </span>
                                     ) : null}
                                     {acc.isEmergency ? (
-                                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-foreground)]">
+                                      <span className="inline-flex items-center gap-0.5 rounded bg-[var(--secondary)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted-foreground)]">
                                         <HiOutlineShieldCheck className="h-2.5 w-2.5" />
                                         Emergency
                                       </span>
                                     ) : null}
                                   </div>
-                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-                                    <span className="truncate">{acc.institution}</span>
-                                    {resolvedBank ? (
-                                      <span className="rounded bg-[var(--secondary)] px-1.5 py-0.2 font-mono text-[10px] font-semibold uppercase text-[var(--muted-foreground)]">
-                                        {resolvedBank.slug}
-                                      </span>
-                                    ) : null}
-                                    {acc.accountMask ? (
-                                      <span className="tabular-nums">
-                                        · ••••{acc.accountMask}
-                                      </span>
-                                    ) : null}
-                                  </div>
+                                  <p className="mt-0.5 truncate text-xs text-[var(--muted-foreground)]">
+                                    {acc.institution}
+                                    {acc.accountMask ? ` · ••••${acc.accountMask}` : ""}
+                                  </p>
                                 </div>
                               </div>
 
-                              <div className="relative">
+                              <div
+                                className="relative"
+                                onClick={(e) => e.stopPropagation()}
+                              >
                                 <button
                                   type="button"
                                   aria-label={`Actions for ${acc.name}`}
@@ -376,7 +301,7 @@ export function AccountsPageView({
                             </div>
 
                             <div className="mt-4">
-                              <p className="font-display text-2xl tabular-nums text-[var(--foreground)]">
+                              <p className="text-lg font-semibold tabular-nums text-[var(--foreground)]">
                                 {formatMoney(totalDisplay, {
                                   currency,
                                   mode: numberMode,
@@ -406,22 +331,7 @@ export function AccountsPageView({
                                     })}
                                   </p>
                                 </div>
-                              ) : (
-                                <div className="mt-1.5 flex items-center justify-between text-[11px]">
-                                  <Link
-                                    href={`/accounts/${acc.id}`}
-                                    className="font-medium text-[var(--primary)] hover:underline"
-                                  >
-                                    {acc.transactionCount} transactions →
-                                  </Link>
-                                  <Link
-                                    href={`/import?accountId=${acc.id}`}
-                                    className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline"
-                                  >
-                                    Import CSV
-                                  </Link>
-                                </div>
-                              )}
+                              ) : null}
                             </div>
                           </div>
                         );
