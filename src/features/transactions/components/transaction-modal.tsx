@@ -305,7 +305,7 @@ function TransactionModalForm({
                   placeholder="0"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full bg-transparent text-3xl font-semibold tracking-tight tabular-nums text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/45 outline-none"
+                  className="no-spinner w-full bg-transparent text-3xl font-semibold tracking-tight tabular-nums text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/45 outline-none"
                 />
               </div>
             </label>

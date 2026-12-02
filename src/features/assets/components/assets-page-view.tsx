@@ -4,12 +4,16 @@ import React, { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpDown,
+  Banknote,
+  Briefcase,
   ChevronDown,
   ChevronRight,
   Coins,
+  Cpu,
   Home,
   Landmark,
   LayoutGrid,
+  Layers,
   List,
   Pencil,
   Plus,
@@ -45,26 +49,50 @@ function CategoryBadgeIcon({ category }: { category: AssetCategory }) {
   switch (category) {
     case "EQUITY":
       return (
-        <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius)] bg-blue-500/12 text-[#2563EB]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-500/14 text-[#1E4D8C] dark:text-[#5A8FD6]">
           <TrendingUp className="h-3.5 w-3.5" />
         </span>
       );
     case "REAL_ESTATE":
       return (
-        <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius)] bg-amber-500/12 text-[#B7791F]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-500/15 text-[#B7791F] dark:text-[#D4A030]">
           <Home className="h-3.5 w-3.5" />
         </span>
       );
     case "DEBT":
       return (
-        <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] text-[var(--accent-foreground)]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)]">
           <Landmark className="h-3.5 w-3.5" />
+        </span>
+      );
+    case "COMMODITIES":
+      return (
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--terracotta-soft)] text-[var(--terracotta)]">
+          <Coins className="h-3.5 w-3.5" />
+        </span>
+      );
+    case "CASH_SAVINGS":
+      return (
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/14 text-[#246141] dark:text-[#4CA373]">
+          <Banknote className="h-3.5 w-3.5" />
+        </span>
+      );
+    case "CRYPTO":
+      return (
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-purple-500/14 text-[#5B4A8A] dark:text-[#A493D6]">
+          <Cpu className="h-3.5 w-3.5" />
+        </span>
+      );
+    case "ALTERNATIVES":
+      return (
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-teal-500/14 text-teal-700 dark:text-teal-300">
+          <Layers className="h-3.5 w-3.5" />
         </span>
       );
     default:
       return (
-        <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius)] bg-slate-500/12 text-slate-600 dark:text-slate-300">
-          <Coins className="h-3.5 w-3.5" />
+        <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-500/14 text-slate-600 dark:text-slate-300">
+          <Briefcase className="h-3.5 w-3.5" />
         </span>
       );
   }

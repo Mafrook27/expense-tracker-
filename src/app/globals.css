@@ -96,6 +96,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-spinner {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .surface-clay {
   background-color: var(--card);
   border: 1px solid var(--border);
