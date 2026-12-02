@@ -1,0 +1,272 @@
+import { asc, eq } from "drizzle-orm";
+import { db, ensureDbReady } from "@/shared/db/client";
+import { accounts } from "@/shared/db/tables/accounts";
+import { assets } from "@/shared/db/tables/assets";
+import { liabilities } from "@/shared/db/tables/liabilities";
+import { snapshots } from "@/shared/db/tables/snapshots";
+import { ASSET_CATEGORY_LABELS, formatMonthLabel } from "@/shared/lib/format";
+import type { CreateSnapshotInput, UpdateSnapshotInput } from "./schemas";
+import type {
+  HoldingRankItem,
+  PortfolioInsightsPayload,
+  SnapshotItem,
+} from "./types";
+
+export class SnapshotServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+async function computeLiveTotals() {
+  const [accountRows, assetRows, liabilityRows] = await Promise.all([
+    db.select().from(accounts),
+    db.select().from(assets),
+    db.select().from(liabilities),
+  ]);
+
+  const positiveCash = accountRows
+    .filter((a) => a.type !== "CREDIT_CARD" && a.balance > 0)
+    .reduce((s, a) => s + a.balance, 0);
+
+  const ccDebt = accountRows
+    .filter((a) => a.type === "CREDIT_CARD" && a.balance < 0)
+    .reduce((s, a) => s + Math.abs(a.balance), 0);
+
+  const assetSum = assetRows.reduce((s, a) => s + a.currentValue, 0);
+  const totalAssets = assetSum + positiveCash;
+
+  const totalLiabilities = liabilityRows.reduce((s, l) => {
+    const val =
+      l.type === "CREDIT_CARD" && ccDebt > 0 ? ccDebt : l.outstandingBalance;
+    return s + val;
+  }, 0);
+
+  return {
+    accountRows,
+    assetRows,
+    liabilityRows,
+    totalAssets,
+    totalLiabilities,
+    netWorth: totalAssets - totalLiabilities,
+  };
+}
+
+export async function getPortfolioInsights(): Promise<PortfolioInsightsPayload> {
+  await ensureDbReady();
+
+  const [live, snapshotRows] = await Promise.all([
+    computeLiveTotals(),
+    db.select().from(snapshots).orderBy(asc(snapshots.date), asc(snapshots.createdAt)),
+  ]);
+
+  const portfolioInvested = live.assetRows.reduce((s, a) => s + a.investedAmount, 0);
+  const portfolioCurrentValue = live.assetRows.reduce((s, a) => s + a.currentValue, 0);
+  const portfolioGain = portfolioCurrentValue - portfolioInvested;
+  const portfolioGainPct =
+    portfolioInvested > 0 ? (portfolioGain / portfolioInvested) * 100 : 0;
+
+  const byCatMap = new Map<string, { invested: number; current: number }>();
+  for (const a of live.assetRows) {
+    const prev = byCatMap.get(a.category) ?? { invested: 0, current: 0 };
+    byCatMap.set(a.category, {
+      invested: prev.invested + a.investedAmount,
+      current: prev.current + a.currentValue,
+    });
+  }
+
+  const byAssetClass = Array.from(byCatMap.entries())
+    .map(([category, v]) => {
+      const gain = v.current - v.invested;
+      const gainPct = v.invested > 0 ? (gain / v.invested) * 100 : 0;
+      const sharePct =
+        portfolioCurrentValue > 0 ? (v.current / portfolioCurrentValue) * 100 : 0;
+      return {
+        category,
+        label: ASSET_CATEGORY_LABELS[category] ?? category,
+        investedAmount: v.invested,
+        currentValue: v.current,
+        gain,
+        gainPct,
+        sharePct,
+      };
+    })
+    .sort((a, b) => b.currentValue - a.currentValue);
+
+  const holdings: HoldingRankItem[] = live.assetRows.map((a) => {
+    const gain = a.currentValue - a.investedAmount;
+    const gainPct = a.investedAmount > 0 ? (gain / a.investedAmount) * 100 : 0;
+    const sharePct =
+      portfolioCurrentValue > 0 ? (a.currentValue / portfolioCurrentValue) * 100 : 0;
+    return {
+      id: a.id,
+      name: a.name,
+      category: a.category,
+      subType: a.subType,
+      investedAmount: a.investedAmount,
+      currentValue: a.currentValue,
+      gain,
+      gainPct,
+      sharePct,
+    };
+  });
+
+  const biggestHoldings = [...holdings]
+    .sort((a, b) => b.currentValue - a.currentValue)
+    .slice(0, 5);
+  const bestPerformers = [...holdings]
+    .sort((a, b) => b.gainPct - a.gainPct)
+    .slice(0, 5);
+
+  const enrichedSnapshots: SnapshotItem[] = snapshotRows.map((row, idx) => {
+    const prev = idx > 0 ? snapshotRows[idx - 1] : null;
+    const delta = prev ? row.netWorth - prev.netWorth : null;
+    const deltaPct =
+      prev && prev.netWorth !== 0 && delta !== null
+        ? (delta / Math.abs(prev.netWorth)) * 100
+        : null;
+    return {
+      id: row.id,
+      date: row.date,
+      label: row.label,
+      totalAssets: row.totalAssets,
+      totalLiabilities: row.totalLiabilities,
+      netWorth: row.netWorth,
+      currency: row.currency,
+      createdAt: row.createdAt,
+      delta,
+      deltaPct,
+    };
+  });
+
+  const first = enrichedSnapshots[0];
+  const last = enrichedSnapshots[enrichedSnapshots.length - 1];
+  const growth = first && last ? last.netWorth - first.netWorth : 0;
+  const growthPct =
+    first && first.netWorth !== 0 ? (growth / Math.abs(first.netWorth)) * 100 : 0;
+
+  let bestMonthLabel: string | null = null;
+  let bestMonthGain = 0;
+  for (const s of enrichedSnapshots) {
+    if (s.delta !== null && s.delta > bestMonthGain) {
+      bestMonthGain = s.delta;
+      bestMonthLabel = formatMonthLabel(s.date);
+    }
+  }
+
+  const avgChangePerSnapshot =
+    enrichedSnapshots.length > 1 ? growth / (enrichedSnapshots.length - 1) : 0;
+
+  return {
+    currentNetWorth: live.netWorth,
+    currentTotalAssets: live.totalAssets,
+    currentTotalLiabilities: live.totalLiabilities,
+    portfolioInvested,
+    portfolioCurrentValue,
+    portfolioGain,
+    portfolioGainPct,
+    byAssetClass,
+    biggestHoldings,
+    bestPerformers,
+    snapshots: enrichedSnapshots,
+    snapshotStats: {
+      count: enrichedSnapshots.length,
+      growth,
+      growthPct,
+      bestMonthLabel,
+      bestMonthGain,
+      avgChangePerSnapshot,
+    },
+  };
+}
+
+export async function createSnapshot(input: CreateSnapshotInput) {
+  await ensureDbReady();
+  const id = `snap-${crypto.randomUUID().slice(0, 8)}`;
+  const nowIso = new Date().toISOString();
+
+  let totalAssets = 0;
+  let totalLiabilities = 0;
+  let date = input.date ?? nowIso.slice(0, 10);
+
+  if (input.mode === "live") {
+    const live = await computeLiveTotals();
+    totalAssets = live.totalAssets;
+    totalLiabilities = live.totalLiabilities;
+    date = input.date ?? nowIso.slice(0, 10);
+  } else {
+    totalAssets = input.totalAssets;
+    totalLiabilities = input.totalLiabilities;
+  }
+
+  const netWorth = totalAssets - totalLiabilities;
+
+  await db.insert(snapshots).values({
+    id,
+    date,
+    label: input.label ?? null,
+    totalAssets,
+    totalLiabilities,
+    netWorth,
+    currency: "INR",
+    createdAt: nowIso,
+  });
+
+  const [created] = await db
+    .select()
+    .from(snapshots)
+    .where(eq(snapshots.id, id))
+    .limit(1);
+  return created;
+}
+
+export async function updateSnapshot(id: string, patch: UpdateSnapshotInput) {
+  await ensureDbReady();
+  const [existing] = await db
+    .select()
+    .from(snapshots)
+    .where(eq(snapshots.id, id))
+    .limit(1);
+
+  if (!existing) {
+    throw new SnapshotServiceError("Snapshot not found", 404);
+  }
+
+  const nextAssets = patch.totalAssets ?? existing.totalAssets;
+  const nextLiabilities = patch.totalLiabilities ?? existing.totalLiabilities;
+
+  await db
+    .update(snapshots)
+    .set({
+      date: patch.date ?? existing.date,
+      label: patch.label !== undefined ? patch.label : existing.label,
+      totalAssets: nextAssets,
+      totalLiabilities: nextLiabilities,
+      netWorth: nextAssets - nextLiabilities,
+    })
+    .where(eq(snapshots.id, id));
+
+  const [updated] = await db
+    .select()
+    .from(snapshots)
+    .where(eq(snapshots.id, id))
+    .limit(1);
+  return updated;
+}
+
+export async function deleteSnapshot(id: string) {
+  await ensureDbReady();
+  const [existing] = await db
+    .select()
+    .from(snapshots)
+    .where(eq(snapshots.id, id))
+    .limit(1);
+  if (!existing) {
+    throw new SnapshotServiceError("Snapshot not found", 404);
+  }
+  await db.delete(snapshots).where(eq(snapshots.id, id));
+  return { deletedId: id };
+}

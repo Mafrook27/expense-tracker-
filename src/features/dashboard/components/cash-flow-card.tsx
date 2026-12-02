@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { SupportedCurrency } from "@/shared/config/brand";
 import { formatMoney, type NumberFormatMode } from "@/shared/lib/format";
-import { CardDescription, CardHeader, CardRoot, CardTitle } from "@/shared/ui/card";
+import { CardRoot } from "@/shared/ui/card";
 import type { DashboardPayload } from "@/features/dashboard/types";
 
 interface CashFlowCardProps {
@@ -11,6 +11,19 @@ interface CashFlowCardProps {
   cashFlow: DashboardPayload["cashFlow"];
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
+  privacyMode: boolean;
+}
+
+function formatMonthPill(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  if (!y || !m) return ym;
+  return new Date(Date.UTC(y, m - 1, 1))
+    .toLocaleDateString("en-IN", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    })
+    .toUpperCase();
 }
 
 export function CashFlowCard({
@@ -18,95 +31,89 @@ export function CashFlowCard({
   cashFlow,
   currency,
   numberMode,
+  privacyMode,
 }: CashFlowCardProps) {
-  const denominator = Math.max(cashFlow.inflow, 1);
-  const outShare = Math.min(100, Math.max(0, (cashFlow.outflow / denominator) * 100));
-  const invShare = Math.min(
-    100 - outShare,
-    Math.max(0, (cashFlow.invested / denominator) * 100)
-  );
-
   return (
     <CardRoot>
-      <CardHeader>
-        <div>
-          <CardTitle>This Month Cash Flow</CardTitle>
-          <CardDescription>
-            Period {currentMonth} ·{" "}
-            <span className="tabular-nums">{cashFlow.savingsRatePct.toFixed(0)}%</span>{" "}
-            savings rate before investments
-          </CardDescription>
-        </div>
-        <Link
-          href={`/transactions?month=${currentMonth}`}
-          className="text-xs font-medium text-[var(--primary)] hover:underline"
-        >
-          Inspect month →
-        </Link>
-      </CardHeader>
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+          This Month
+        </p>
+        <span className="rounded bg-[var(--secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)]">
+          {formatMonthPill(currentMonth)}
+        </span>
+      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] p-3">
-          <p className="text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
-            Money In
+      <div className="mt-4 grid grid-cols-3 gap-4">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+            In
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--primary)]">
-            {formatMoney(cashFlow.inflow, { currency, mode: numberMode })}
-          </p>
-        </div>
-        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] p-3">
-          <p className="text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
-            Money Out
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--destructive)]">
-            {formatMoney(cashFlow.outflow, { currency, mode: numberMode })}
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--primary)]">
+            {formatMoney(cashFlow.inflow, {
+              currency,
+              mode: numberMode,
+              masked: privacyMode,
+            })}
           </p>
         </div>
-        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] p-3">
-          <p className="text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
-            Invested
+
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+            Out
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--chart-1)]">
-            {formatMoney(cashFlow.invested, { currency, mode: numberMode })}
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--destructive)]">
+            {formatMoney(cashFlow.outflow, {
+              currency,
+              mode: numberMode,
+              masked: privacyMode,
+            })}
+          </p>
+          <p className="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
+            +{" "}
+            {formatMoney(cashFlow.invested, {
+              currency,
+              mode: numberMode,
+              masked: privacyMode,
+            })}{" "}
+            invested
           </p>
         </div>
-        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] p-3">
-          <p className="text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
-            Net Saved
+
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+            Saved
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--foreground)]">
-            {formatMoney(cashFlow.saved, { currency, mode: numberMode })}
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
+            {formatMoney(cashFlow.saved, {
+              currency,
+              mode: numberMode,
+              masked: privacyMode,
+            })}
+          </p>
+          <p className="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
+            {cashFlow.savingsRatePct.toFixed(0)}% rate
           </p>
         </div>
       </div>
 
-      <div className="mt-4">
-        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
-          <div
-            style={{ width: `${outShare}%` }}
-            className="bg-[var(--destructive)] transition-all"
-            title="Expenses share of income"
-          />
-          <div
-            style={{ width: `${invShare}%` }}
-            className="bg-[var(--chart-1)] transition-all"
-            title="Investments share of income"
-          />
-          <div className="flex-1 bg-[var(--primary)]" title="Remaining saved cash" />
-        </div>
-        <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-[var(--muted-foreground)]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[var(--destructive)]" />
-            Expenses
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[var(--chart-1)]" />
-            Invested
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[var(--primary)]" />
-            Retained cash
-          </span>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs font-medium">
+        <Link
+          href={`/transactions?month=${currentMonth}`}
+          className="text-[var(--primary)] hover:underline"
+        >
+          View ledger →
+        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/essentials" className="text-[var(--primary)] hover:underline">
+            Health check →
+          </Link>
+          <Link
+            href="/wealth-insights"
+            className="text-[var(--primary)] hover:underline"
+          >
+            Insights →
+          </Link>
         </div>
       </div>
     </CardRoot>

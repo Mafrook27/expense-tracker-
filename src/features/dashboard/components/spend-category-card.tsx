@@ -27,6 +27,7 @@ interface SpendCategoryCardProps {
   currentMonth: string;
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
+  privacyMode: boolean;
 }
 
 export function SpendCategoryCard({
@@ -35,6 +36,7 @@ export function SpendCategoryCard({
   currentMonth,
   currency,
   numberMode,
+  privacyMode,
 }: SpendCategoryCardProps) {
   return (
     <CardRoot>
@@ -54,6 +56,7 @@ export function SpendCategoryCard({
             totalOutflow={totalOutflow}
             currency={currency}
             numberMode={numberMode}
+            privacyMode={privacyMode}
           />
 
           <ul className="mt-2 space-y-1.5">
@@ -73,7 +76,11 @@ export function SpendCategoryCard({
                   <span className="tabular-nums text-[var(--muted-foreground)]">
                     {Math.round(item.sharePct)}% ·{" "}
                     <strong className="font-medium text-[var(--foreground)]">
-                      {formatMoney(item.amount, { currency, mode: numberMode })}
+                      {formatMoney(item.amount, {
+                        currency,
+                        mode: numberMode,
+                        masked: privacyMode,
+                      })}
                     </strong>
                   </span>
                 </Link>

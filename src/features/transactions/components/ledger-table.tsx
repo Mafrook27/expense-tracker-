@@ -16,6 +16,7 @@ interface LedgerTableProps {
   loading: boolean;
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
+  privacyMode: boolean;
   onEdit: (tx: LedgerTransaction) => void;
   onDelete: (tx: LedgerTransaction) => void;
 }
@@ -25,6 +26,7 @@ export function LedgerTable({
   loading,
   currency,
   numberMode,
+  privacyMode,
   onEdit,
   onDelete,
 }: LedgerTableProps) {
@@ -108,6 +110,7 @@ export function LedgerTable({
                         currency,
                         mode: numberMode,
                         signed: isIn,
+                        masked: privacyMode,
                       })}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">

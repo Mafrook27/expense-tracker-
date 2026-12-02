@@ -25,8 +25,8 @@ export const CATEGORY_META: Record<
 };
 
 export const ASSET_CATEGORY_LABELS: Record<string, string> = {
-  REAL_ESTATE: "Real Estate",
   EQUITY: "Equity",
+  REAL_ESTATE: "Real Estate",
   DEBT: "Debt",
   CASH_SAVINGS: "Cash & Savings",
   COMMODITIES: "Commodities",
@@ -41,6 +41,13 @@ export const LIABILITY_TYPE_LABELS: Record<string, string> = {
   EDUCATION_LOAN: "Education Loan",
   CREDIT_CARD: "Credit Card",
   OTHER: "Other Liability",
+};
+
+export const ACCOUNT_GROUP_LABELS: Record<string, string> = {
+  BANK: "Banks",
+  BROKER: "Investments & Brokers",
+  CREDIT_CARD: "Credit Cards",
+  CASH: "Cash & Wallets",
 };
 
 export function getCurrencyConfig(code: SupportedCurrency) {
@@ -62,8 +69,13 @@ export function formatMoney(
     currency?: SupportedCurrency;
     mode?: NumberFormatMode;
     signed?: boolean;
+    masked?: boolean;
   } = {}
 ): string {
+  if (options.masked) {
+    return "••••••";
+  }
+
   const currency = options.currency ?? BRAND.defaultCurrency;
   const mode = options.mode ?? "compact";
   const converted = convertFromInr(amountInInr, currency);

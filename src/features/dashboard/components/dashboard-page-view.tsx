@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
-import { Plus } from "lucide-react";
-import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import type { TransactionType } from "@/shared/lib/format";
 import { usePreferences } from "@/shared/providers/preferences-provider";
-import { AppShell } from "@/shared/ui/app-shell";
+import { AppShell, type QuickAddKind } from "@/shared/ui/app-shell";
 import type { DashboardPayload } from "@/features/dashboard/types";
 import { BalanceSheetCard } from "@/features/dashboard/components/balance-sheet-card";
 import { CashFlowCard } from "@/features/dashboard/components/cash-flow-card";
@@ -20,14 +19,14 @@ export function DashboardPageView({
 }: {
   initialData: DashboardPayload;
 }) {
+  const router = useRouter();
   const {
-    state: { currency, numberMode },
+    state: { currency, numberMode, privacyMode },
   } = usePreferences();
 
   const [data, setData] = useState<DashboardPayload>(initialData);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalType, setModalType] = useState<TransactionType>("EXPENSE");
-  const [resetting, setResetting] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -45,33 +44,17 @@ export function DashboardPageView({
     setModalOpen(true);
   };
 
-  const handleResetSample = async () => {
-    setResetting(true);
-    try {
-      const res = await fetch("/api/seed", { method: "POST" });
-      if (!res.ok) throw new Error("Reset failed");
-      toast.success("Sample dataset restored");
-      await reload();
-    } catch {
-      toast.error("Could not reset sample data");
-    } finally {
-      setResetting(false);
-    }
+  const handleQuickAdd = (kind: QuickAddKind) => {
+    if (kind === "expense") openEntryModal("EXPENSE");
+    else if (kind === "income") openEntryModal("INCOME");
+    else if (kind === "asset") router.push("/assets?new=1");
+    else if (kind === "liability") router.push("/liabilities?new=1");
+    else if (kind === "account") router.push("/accounts?new=1");
+    else if (kind === "snapshot") router.push("/wealth-insights?tab=snapshots&new=1");
   };
 
   return (
-    <AppShell
-      actionSlot={
-        <button
-          type="button"
-          onClick={() => openEntryModal("EXPENSE")}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-90"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Log Entry</span>
-        </button>
-      }
-    >
+    <AppShell onQuickAdd={handleQuickAdd} onDataReset={reload}>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
           <NetWorthCard
@@ -82,33 +65,25 @@ export function DashboardPageView({
             counts={data.counts}
             currency={currency}
             numberMode={numberMode}
+            privacyMode={privacyMode}
           />
+          <QuickActionsCard onOpenEntry={openEntryModal} />
           <CashFlowCard
             currentMonth={data.currentMonth}
             cashFlow={data.cashFlow}
             currency={currency}
             numberMode={numberMode}
+            privacyMode={privacyMode}
           />
           <RecentActivityCard
             transactions={data.recentTransactions}
             currency={currency}
             numberMode={numberMode}
+            privacyMode={privacyMode}
           />
         </div>
 
         <div className="space-y-5 lg:col-span-4">
-          <QuickActionsCard
-            onOpenEntry={openEntryModal}
-            onResetSample={handleResetSample}
-            resetting={resetting}
-          />
-          <SpendCategoryCard
-            expenseByCategory={data.expenseByCategory}
-            totalOutflow={data.cashFlow.outflow}
-            currentMonth={data.currentMonth}
-            currency={currency}
-            numberMode={numberMode}
-          />
           <BalanceSheetCard
             totalAssets={data.totalAssets}
             totalLiabilities={data.totalLiabilities}
@@ -116,6 +91,15 @@ export function DashboardPageView({
             liabilityBreakdown={data.liabilityBreakdown}
             currency={currency}
             numberMode={numberMode}
+            privacyMode={privacyMode}
+          />
+          <SpendCategoryCard
+            expenseByCategory={data.expenseByCategory}
+            totalOutflow={data.cashFlow.outflow}
+            currentMonth={data.currentMonth}
+            currency={currency}
+            numberMode={numberMode}
+            privacyMode={privacyMode}
           />
         </div>
       </div>

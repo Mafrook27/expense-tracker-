@@ -7,12 +7,12 @@
 - **Stack:** Next.js App Router (TypeScript) · Tailwind CSS v4 · Recharts (code-split via `next/dynamic`) · Lucide Icons · Sonner · Zod · Drizzle ORM + LibSQL/SQLite (`@libsql/client`).
 
 ## Feature-Sliced Multi-Developer Architecture (Vercel Best Practices)
-- **Zero-Conflict Feature Ownership:** Each domain lives under `src/features/<feature>/` (`types.ts`, `schemas.ts`, `service.ts`, `components/*`). Developer A working on `src/features/assets/` never touches Developer B's files in `src/features/budgets/`.
-- **Per-Entity Schema Files:** Database tables live in `src/shared/db/tables/<entity>.ts` and are aggregated in `src/shared/db/schema.ts`.
-- **Append-Only Navigation Registry:** Routes register in `src/shared/config/navigation.ts`.
+- **Zero-Conflict Feature Ownership:** Each domain lives under `src/features/<feature>/` (`types.ts`, `schemas.ts`, `service.ts`, `components/*`). Developer A working on `src/features/assets/` never touches Developer B's files in `src/features/transactions/`.
+- **Per-Entity Schema Files:** Database tables live in `src/shared/db/tables/<entity>.ts` (`accounts`, `transactions`, `assets`, `liabilities`, `snapshots`, `financial_profile`) and are aggregated in `src/shared/db/schema.ts`.
+- **Authenticated PWA Shell:** Fixed left sidebar (`src/shared/ui/app-shell.tsx`) with `+ Add ⌄` quick-entry menu, primary sections (`Overview`, `Wealth`, `Accounts`, `Money`, `Essentials`), `TOOLS` (`Export CSV`, `Backup JSON`, `Reset Sample Data`), top utility bar (Dark Mode, Privacy Mask `EyeOff`/`Eye`, Compact/Exact, Currency switcher), and underline `SectionTabs` (`src/shared/ui/section-tabs.tsx`).
 - **No Barrel (`index.ts`) Files:** Import concrete file paths directly (`bundle-barrel-imports` rule) for deterministic tree-shaking and zero merge conflicts.
-- **Dynamic Code-Splitting (`bundle-dynamic-imports`):** Heavy chart components (`net-worth-chart.tsx`, `spend-category-chart.tsx`) load lazily with `next/dynamic(..., { ssr: false })` so non-chart routes like `/transactions` ship zero chart JS.
-- **React 19 Composition Patterns:** Compound `Card` primitives (`src/shared/ui/card.tsx`), composable `AppShell` (`actionSlot`), and React 19 `use(PreferencesContext)` with explicit `{ state, actions }`.
+- **Dynamic Code-Splitting (`bundle-dynamic-imports`):** Heavy Recharts components load lazily with `next/dynamic(..., { ssr: false })` so non-chart routes ship zero chart JS.
+- **React 19 Composition Patterns:** Compound `Card` primitives (`src/shared/ui/card.tsx`), React 19 `use(PreferencesContext)` with `useSyncExternalStore` + `{ state, actions }`, and zero `setState`-in-`useEffect`.
 - **Thin App Router Shell:** `src/app/` contains only route entrypoints (`page.tsx`, `layout.tsx`, `api/**/route.ts`) that delegate to `src/features/<feature>/service.ts`.
 
 ## Aesthetic & Clean-Room Rules
@@ -29,8 +29,8 @@
 - `building-components`
 
 ## Delivery Roadmap
-1. **Slice 1 (Current):** Repo + Vercel skills + `AGENTS.md`, Feature-Sliced `src/shared/` + `src/features/{dashboard,transactions,export}`, Drizzle/LibSQL schema + auto-seed, `/api/dashboard`, `/api/transactions`, `/api/transactions/[id]`, `/api/export`, `/api/seed`, Dashboard Pulse (`/`), Transactions Ledger (`/transactions`), quick-entry modal, and PWA manifest/service worker.
-2. **Slice 2 (Planned):** `src/features/assets/`, `src/features/liabilities/`, `src/features/accounts/`, `src/features/snapshots/` (`/assets`, `/liabilities`, `/accounts`, `/wealth-insights`).
+1. **Slice 1 (Complete):** Feature-Sliced foundation, Drizzle/LibSQL schema + auto-seed, Dashboard Overview (`/`), Transactions Ledger (`/transactions`), CSV/JSON export, PWA manifest/service worker.
+2. **Slice 2 + Essentials (Complete):** Authentic Left-Sidebar PWA Shell + Privacy Mask, `src/features/assets/` (`/assets`), `src/features/liabilities/` (`/liabilities`), `src/features/accounts/` (`/accounts`), `src/features/snapshots/` (`/wealth-insights`), and `src/features/essentials/` (`/essentials`).
 3. **Slice 3 (Planned):** `src/features/budgets/`, `src/features/recurring/`, `src/features/insights/`, `src/features/import/` (`/budget`, `/money/insights`, `/import`).
 4. **Slice 4 (Planned):** `src/features/allocation/`, `src/features/goals/`, `src/features/calculators/`, Multi-Profile switcher, and Vercel + Turso cloud deployment.
 

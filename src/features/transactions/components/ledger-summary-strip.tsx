@@ -8,12 +8,14 @@ interface LedgerSummaryStripProps {
   summary: LedgerSummary;
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
+  privacyMode: boolean;
 }
 
 export function LedgerSummaryStrip({
   summary,
   currency,
   numberMode,
+  privacyMode,
 }: LedgerSummaryStripProps) {
   return (
     <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -28,7 +30,11 @@ export function LedgerSummaryStrip({
           Inflow
         </p>
         <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--primary)]">
-          {formatMoney(summary.inflow, { currency, mode: numberMode })}
+          {formatMoney(summary.inflow, {
+            currency,
+            mode: numberMode,
+            masked: privacyMode,
+          })}
         </p>
       </div>
       <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-3">
@@ -36,7 +42,11 @@ export function LedgerSummaryStrip({
           Outflow
         </p>
         <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--destructive)]">
-          {formatMoney(summary.outflow, { currency, mode: numberMode })}
+          {formatMoney(summary.outflow, {
+            currency,
+            mode: numberMode,
+            masked: privacyMode,
+          })}
         </p>
       </div>
       <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-3">
@@ -44,7 +54,11 @@ export function LedgerSummaryStrip({
           Invested
         </p>
         <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--chart-1)]">
-          {formatMoney(summary.invested, { currency, mode: numberMode })}
+          {formatMoney(summary.invested, {
+            currency,
+            mode: numberMode,
+            masked: privacyMode,
+          })}
         </p>
       </div>
       <div className="col-span-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-3 sm:col-span-1">
@@ -52,7 +66,12 @@ export function LedgerSummaryStrip({
           Net Flow
         </p>
         <p className="mt-1 text-lg font-semibold tabular-nums text-[var(--foreground)]">
-          {formatMoney(summary.net, { currency, mode: numberMode, signed: true })}
+          {formatMoney(summary.net, {
+            currency,
+            mode: numberMode,
+            signed: true,
+            masked: privacyMode,
+          })}
         </p>
       </div>
     </section>

@@ -10,6 +10,7 @@ export interface PreferencesState {
   theme: Theme;
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
+  privacyMode: boolean;
   refreshTick: number;
 }
 
@@ -17,6 +18,7 @@ export interface PreferencesActions {
   toggleTheme: () => void;
   setCurrency: (currency: SupportedCurrency) => void;
   toggleNumberMode: () => void;
+  togglePrivacyMode: () => void;
   triggerRefresh: () => void;
 }
 
@@ -55,6 +57,11 @@ function readNumberMode(): NumberFormatMode {
   return localStorage.getItem("outlay:number-mode") === "exact" ? "exact" : "compact";
 }
 
+function readPrivacyMode(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem("outlay:privacy") === "true";
+}
+
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const theme = useSyncExternalStore<Theme>(subscribePrefs, readTheme, () => "light");
   const currency = useSyncExternalStore<SupportedCurrency>(
@@ -66,6 +73,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     subscribePrefs,
     readNumberMode,
     () => "compact"
+  );
+  const privacyMode = useSyncExternalStore<boolean>(
+    subscribePrefs,
+    readPrivacyMode,
+    () => false
   );
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -90,13 +102,25 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     window.dispatchEvent(new Event(PREFS_EVENT));
   };
 
+  const togglePrivacyMode = () => {
+    const next = !readPrivacyMode();
+    localStorage.setItem("outlay:privacy", String(next));
+    window.dispatchEvent(new Event(PREFS_EVENT));
+  };
+
   const triggerRefresh = () => setRefreshTick((n) => n + 1);
 
   return (
     <PreferencesContext
       value={{
-        state: { theme, currency, numberMode, refreshTick },
-        actions: { toggleTheme, setCurrency, toggleNumberMode, triggerRefresh },
+        state: { theme, currency, numberMode, privacyMode, refreshTick },
+        actions: {
+          toggleTheme,
+          setCurrency,
+          toggleNumberMode,
+          togglePrivacyMode,
+          triggerRefresh,
+        },
       }}
     >
       {children}

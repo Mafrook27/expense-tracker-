@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Download, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { MONEY_TABS } from "@/shared/config/navigation";
+import type { TransactionType } from "@/shared/lib/format";
 import { usePreferences } from "@/shared/providers/preferences-provider";
-import { AppShell } from "@/shared/ui/app-shell";
+import { AppShell, type QuickAddKind } from "@/shared/ui/app-shell";
+import { SectionTabs } from "@/shared/ui/section-tabs";
 import type {
   AccountOption,
   EditableTransaction,
@@ -34,6 +38,7 @@ interface LedgerPageViewProps {
     month: string;
     accountId: string;
   };
+  initialNewType?: TransactionType | null;
 }
 
 export function LedgerPageView({
@@ -41,9 +46,11 @@ export function LedgerPageView({
   initialAccounts,
   initialSummary,
   initialFilters,
+  initialNewType = null,
 }: LedgerPageViewProps) {
+  const router = useRouter();
   const {
-    state: { currency, numberMode },
+    state: { currency, numberMode, privacyMode },
   } = usePreferences();
 
   const [rows, setRows] = useState<LedgerTransaction[]>(initialTransactions);
@@ -56,7 +63,10 @@ export function LedgerPageView({
     search: "",
   });
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(initialNewType !== null);
+  const [modalInitialType, setModalInitialType] = useState<TransactionType>(
+    initialNewType ?? "EXPENSE"
+  );
   const [editing, setEditing] = useState<EditableTransaction | null>(null);
 
   const monthOptions = useMemo(() => {
@@ -112,32 +122,34 @@ export function LedgerPageView({
     }
   };
 
-  const openNewModal = () => {
+  const openNewModal = (type: TransactionType = "EXPENSE") => {
     setEditing(null);
+    setModalInitialType(type);
     setModalOpen(true);
+  };
+
+  const handleQuickAdd = (kind: QuickAddKind) => {
+    if (kind === "expense") openNewModal("EXPENSE");
+    else if (kind === "income") openNewModal("INCOME");
+    else if (kind === "asset") router.push("/assets?new=1");
+    else if (kind === "liability") router.push("/liabilities?new=1");
+    else if (kind === "account") router.push("/accounts?new=1");
+    else if (kind === "snapshot") router.push("/wealth-insights?tab=snapshots&new=1");
   };
 
   return (
     <AppShell
-      actionSlot={
-        <button
-          type="button"
-          onClick={openNewModal}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--primary)] px-3 py-1.5 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-90"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Log Entry</span>
-        </button>
-      }
+      onQuickAdd={handleQuickAdd}
+      onDataReset={() => void fetchFiltered(filters)}
     >
       <div className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl text-[var(--foreground)]">
-              Transactions Ledger
+              Transactions
             </h1>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Filter, edit, and reconcile every inflow, expense, and investment.
+              {summary.count} entries · filter, edit, and reconcile cash flow
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -150,7 +162,7 @@ export function LedgerPageView({
             </a>
             <button
               type="button"
-              onClick={openNewModal}
+              onClick={() => openNewModal("EXPENSE")}
               className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -159,10 +171,13 @@ export function LedgerPageView({
           </div>
         </div>
 
+        <SectionTabs tabs={MONEY_TABS} />
+
         <LedgerSummaryStrip
           summary={summary}
           currency={currency}
           numberMode={numberMode}
+          privacyMode={privacyMode}
         />
 
         <LedgerFiltersBar
@@ -185,6 +200,7 @@ export function LedgerPageView({
           loading={loading}
           currency={currency}
           numberMode={numberMode}
+          privacyMode={privacyMode}
           onEdit={(tx) => {
             setEditing(tx);
             setModalOpen(true);
@@ -200,6 +216,7 @@ export function LedgerPageView({
           setEditing(null);
         }}
         accounts={accounts}
+        initialType={modalInitialType}
         editing={editing}
         onSaved={() => void fetchFiltered(filters)}
       />

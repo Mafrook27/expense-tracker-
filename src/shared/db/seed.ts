@@ -1,6 +1,13 @@
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import type * as schema from "./schema";
-import { accounts, assets, liabilities, snapshots, transactions } from "./schema";
+import {
+  accounts,
+  assets,
+  financialProfile,
+  liabilities,
+  snapshots,
+  transactions,
+} from "./schema";
 
 type Db = LibSQLDatabase<typeof schema>;
 
@@ -12,7 +19,16 @@ function isoMonthDate(monthsAgo: number, day: number): string {
 
 export async function seedDatabaseIfEmpty(db: Db) {
   const existing = await db.select({ id: accounts.id }).from(accounts).limit(1);
-  if (existing.length > 0) return;
+  if (existing.length > 0) {
+    const existingProfile = await db
+      .select({ id: financialProfile.id })
+      .from(financialProfile)
+      .limit(1);
+    if (existingProfile.length === 0) {
+      await insertDefaultFinancialProfile(db);
+    }
+    return;
+  }
   await insertSampleData(db);
 }
 
@@ -22,7 +38,20 @@ export async function resetAndSeedDatabase(db: Db) {
   await db.delete(assets);
   await db.delete(liabilities);
   await db.delete(snapshots);
+  await db.delete(financialProfile);
   await insertSampleData(db);
+}
+
+async function insertDefaultFinancialProfile(db: Db) {
+  await db.insert(financialProfile).values({
+    id: "profile-default",
+    monthlyIncome: 171200,
+    monthlyExpense: 43800,
+    termInsuranceCover: 10000000,
+    healthInsuranceCover: 500000,
+    dependents: 2,
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 async function insertSampleData(db: Db) {
@@ -31,19 +60,57 @@ async function insertSampleData(db: Db) {
   await db.insert(accounts).values([
     {
       id: "acc-hdfc-salary",
-      name: "HDFC Savings",
+      name: "Primary Account",
       type: "SAVINGS",
+      groupType: "BANK",
       institution: "HDFC Bank",
+      accountMask: "4821",
+      isDefault: true,
+      isEmergency: true,
+      accentColor: "#2563EB",
       balance: 245000,
       currency: "INR",
       createdAt: nowIso,
     },
     {
       id: "acc-icici-daily",
-      name: "ICICI Everyday",
+      name: "Everyday Reserve",
       type: "CHECKING",
-      institution: "ICICI Bank",
+      groupType: "BANK",
+      institution: "State Bank of India",
+      accountMask: "8075",
+      isDefault: false,
+      isEmergency: true,
+      accentColor: "#D97706",
       balance: 82000,
+      currency: "INR",
+      createdAt: nowIso,
+    },
+    {
+      id: "acc-ippb-backup",
+      name: "Digital Savings",
+      type: "SAVINGS",
+      groupType: "BANK",
+      institution: "ICICI Bank",
+      accountMask: "1904",
+      isDefault: false,
+      isEmergency: false,
+      accentColor: "#E11D48",
+      balance: 40000,
+      currency: "INR",
+      createdAt: nowIso,
+    },
+    {
+      id: "acc-zerodha-broker",
+      name: "Zerodha",
+      type: "BROKER",
+      groupType: "BROKER",
+      institution: "Zerodha",
+      accountMask: null,
+      isDefault: false,
+      isEmergency: false,
+      accentColor: "#D97706",
+      balance: 28500,
       currency: "INR",
       createdAt: nowIso,
     },
@@ -51,7 +118,12 @@ async function insertSampleData(db: Db) {
       id: "acc-axis-cc",
       name: "Axis Ace Card",
       type: "CREDIT_CARD",
+      groupType: "CREDIT_CARD",
       institution: "Axis Bank",
+      accountMask: "9214",
+      isDefault: false,
+      isEmergency: false,
+      accentColor: "#7B3F7A",
       balance: -46000,
       currency: "INR",
       createdAt: nowIso,
@@ -60,7 +132,12 @@ async function insertSampleData(db: Db) {
       id: "acc-cash-wallet",
       name: "Cash Wallet",
       type: "CASH",
+      groupType: "CASH",
       institution: "Wallet",
+      accountMask: null,
+      isDefault: false,
+      isEmergency: false,
+      accentColor: "#2C6E49",
       balance: 14000,
       currency: "INR",
       createdAt: nowIso,
@@ -78,6 +155,7 @@ async function insertSampleData(db: Db) {
       currency: "INR",
       geography: "India",
       institution: "Self-held",
+      tags: "",
       updatedAt: nowIso,
     },
     {
@@ -89,7 +167,8 @@ async function insertSampleData(db: Db) {
       currentValue: 862000,
       currency: "INR",
       geography: "India",
-      institution: "Zerodha Coin",
+      institution: "Zerodha",
+      tags: "retirement,core",
       updatedAt: nowIso,
     },
     {
@@ -101,7 +180,8 @@ async function insertSampleData(db: Db) {
       currentValue: 634000,
       currency: "INR",
       geography: "India",
-      institution: "Zerodha Coin",
+      institution: "Zerodha",
+      tags: "core",
       updatedAt: nowIso,
     },
     {
@@ -114,6 +194,7 @@ async function insertSampleData(db: Db) {
       currency: "INR",
       geography: "USA",
       institution: "Groww",
+      tags: "global",
       updatedAt: nowIso,
     },
     {
@@ -125,7 +206,8 @@ async function insertSampleData(db: Db) {
       currentValue: 242000,
       currency: "INR",
       geography: "India",
-      institution: "Zerodha Kite",
+      institution: "Zerodha",
+      tags: "",
       updatedAt: nowIso,
     },
     {
@@ -138,6 +220,7 @@ async function insertSampleData(db: Db) {
       currency: "INR",
       geography: "India",
       institution: "EPFO",
+      tags: "retirement",
       updatedAt: nowIso,
     },
     {
@@ -150,6 +233,7 @@ async function insertSampleData(db: Db) {
       currency: "INR",
       geography: "India",
       institution: "SBI",
+      tags: "tax-saving",
       updatedAt: nowIso,
     },
     {
@@ -162,6 +246,7 @@ async function insertSampleData(db: Db) {
       currency: "INR",
       geography: "India",
       institution: "RBI / Zerodha",
+      tags: "hedge",
       updatedAt: nowIso,
     },
   ]);
@@ -211,7 +296,7 @@ async function insertSampleData(db: Db) {
     { monthsAgo: 3, label: null, assets: 10100000, liabilities: 4340000 },
     { monthsAgo: 2, label: "Annual bonus", assets: 10220000, liabilities: 4310000 },
     { monthsAgo: 1, label: null, assets: 10340000, liabilities: 4300000 },
-    { monthsAgo: 0, label: "Latest", assets: 10575000, liabilities: 4284000 },
+    { monthsAgo: 0, label: "Latest", assets: 10689500, liabilities: 4284000 },
   ];
 
   await db.insert(snapshots).values(
@@ -541,4 +626,6 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
   ]);
+
+  await insertDefaultFinancialProfile(db);
 }

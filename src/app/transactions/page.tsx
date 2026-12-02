@@ -1,5 +1,6 @@
 import { LedgerPageView } from "@/features/transactions/components/ledger-page-view";
 import { listTransactions } from "@/features/transactions/service";
+import type { TransactionType } from "@/shared/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,15 @@ export default async function TransactionsPage({
     accountId: strParam("accountId"),
   };
 
+  const newParam = typeof params.new === "string" ? params.new.toUpperCase() : null;
+  const initialNewType: TransactionType | null =
+    newParam === "EXPENSE" ||
+    newParam === "INCOME" ||
+    newParam === "INVESTMENT" ||
+    newParam === "TRANSFER"
+      ? newParam
+      : null;
+
   const initial = await listTransactions(initialFilters);
 
   return (
@@ -29,6 +39,7 @@ export default async function TransactionsPage({
       initialAccounts={initial.accounts}
       initialSummary={initial.summary}
       initialFilters={initialFilters}
+      initialNewType={initialNewType}
     />
   );
 }

@@ -20,11 +20,13 @@ export default function SpendCategoryChart({
   totalOutflow,
   currency,
   numberMode,
+  privacyMode,
 }: {
   data: SpendSlice[];
   totalOutflow: number;
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
+  privacyMode: boolean;
 }) {
   return (
     <div className="relative mt-2 h-44 w-full">
@@ -51,7 +53,7 @@ export default function SpendCategoryChart({
               fontSize: "12px",
             }}
             formatter={(value: number, name: string) => [
-              formatMoney(value, { currency, mode: numberMode }),
+              formatMoney(value, { currency, mode: numberMode, masked: privacyMode }),
               getCategoryLabel(name),
             ]}
           />
@@ -62,7 +64,7 @@ export default function SpendCategoryChart({
           Total
         </span>
         <span className="text-sm font-semibold tabular-nums text-[var(--foreground)]">
-          {formatMoney(totalOutflow, { currency, mode: numberMode })}
+          {formatMoney(totalOutflow, { currency, mode: numberMode, masked: privacyMode })}
         </span>
       </div>
     </div>

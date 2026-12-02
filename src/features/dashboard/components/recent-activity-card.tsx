@@ -16,12 +16,14 @@ interface RecentActivityCardProps {
   transactions: DashboardPayload["recentTransactions"];
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
+  privacyMode: boolean;
 }
 
 export function RecentActivityCard({
   transactions,
   currency,
   numberMode,
+  privacyMode,
 }: RecentActivityCardProps) {
   return (
     <CardRoot>
@@ -31,7 +33,7 @@ export function RecentActivityCard({
           href="/transactions"
           className="text-xs font-medium text-[var(--primary)] hover:underline"
         >
-          View full ledger →
+          All →
         </Link>
       </CardHeader>
 
@@ -78,6 +80,7 @@ export function RecentActivityCard({
                     currency,
                     mode: numberMode,
                     signed: isIn,
+                    masked: privacyMode,
                   })}
                 </span>
               </li>

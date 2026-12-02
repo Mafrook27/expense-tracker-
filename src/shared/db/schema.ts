@@ -3,3 +3,4 @@ export { transactions, type TransactionRow } from "./tables/transactions";
 export { assets, type AssetRow } from "./tables/assets";
 export { liabilities, type LiabilityRow } from "./tables/liabilities";
 export { snapshots, type SnapshotRow } from "./tables/snapshots";
+export { financialProfile, type FinancialProfileRow } from "./tables/financial-profile";
