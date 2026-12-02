@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Sun,
   Target,
+  Trash2,
   TrendingUp,
   User,
   Wallet,
@@ -108,6 +109,15 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
     }
   };
 
+  const appEnv = process.env.NEXT_PUBLIC_APP_ENV || "development";
+  const isProduction = appEnv === "production";
+  const envBadgeLabel =
+    appEnv === "production"
+      ? "Production"
+      : appEnv === "staging"
+        ? "Staging"
+        : "Local";
+
   const handleResetDemo = async () => {
     setResetting(true);
     try {
@@ -119,6 +129,29 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
       router.refresh();
     } catch {
       toast.error("Could not reset sample data");
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleClearData = async () => {
+    if (
+      !window.confirm(
+        "Clear all accounts, transactions, assets, liabilities, snapshots, and profile data? This cannot be undone."
+      )
+    ) {
+      return;
+    }
+    setResetting(true);
+    try {
+      const res = await fetch("/api/seed", { method: "DELETE" });
+      if (!res.ok) throw new Error("Clear failed");
+      toast.success("All data cleared");
+      triggerRefresh();
+      onDataReset?.();
+      router.refresh();
+    } catch {
+      toast.error("Could not clear all data");
     } finally {
       setResetting(false);
     }
@@ -235,26 +268,43 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
             <Camera className="h-4 w-4 shrink-0" />
             <span>Backup JSON</span>
           </a>
-          <button
-            type="button"
-            onClick={handleResetDemo}
-            disabled={resetting}
-            className="flex w-full items-center gap-3 rounded-[var(--radius)] px-3 py-2 text-left text-sm text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)] disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-4 w-4 shrink-0 ${resetting ? "animate-spin" : ""}`}
-            />
-            <span>Reset Sample Data</span>
-          </button>
+          {isProduction ? (
+            <button
+              type="button"
+              onClick={handleClearData}
+              disabled={resetting}
+              className="flex w-full items-center gap-3 rounded-[var(--radius)] px-3 py-2 text-left text-sm text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--destructive)] disabled:opacity-60"
+            >
+              <Trash2 className="h-4 w-4 shrink-0" />
+              <span>Clear All Data</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              disabled={resetting}
+              className="flex w-full items-center gap-3 rounded-[var(--radius)] px-3 py-2 text-left text-sm text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)] disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-4 w-4 shrink-0 ${resetting ? "animate-spin" : ""}`}
+              />
+              <span>Reset Sample Data</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Bottom workspace card */}
       <div className="mt-auto p-3">
         <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--accent)]/60 p-3">
-          <p className="text-xs font-semibold text-[var(--accent-foreground)]">
-            {BRAND.name} Local-First
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[var(--accent-foreground)]">
+              {BRAND.name} Local-First
+            </p>
+            <span className="rounded-sm border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted-foreground)]">
+              {envBadgeLabel}
+            </span>
+          </div>
           <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
             {BRAND.tagline}
           </p>

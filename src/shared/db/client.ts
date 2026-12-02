@@ -173,8 +173,14 @@ async function bootstrapSchemaAndSeed() {
     },
   ]);
 
-  await seedDatabaseIfEmpty(db);
+  if (!isProductionApp) {
+    await seedDatabaseIfEmpty(db);
+  }
 }
+
+export const isProductionApp =
+  process.env.VERCEL_ENV === "production" ||
+  process.env.NEXT_PUBLIC_APP_ENV === "production";
 
 export async function ensureDbReady() {
   if (!initPromise) {

@@ -32,13 +32,17 @@ export async function seedDatabaseIfEmpty(db: Db) {
   await insertSampleData(db);
 }
 
-export async function resetAndSeedDatabase(db: Db) {
+export async function clearAllData(db: Db) {
   await db.delete(transactions);
   await db.delete(accounts);
   await db.delete(assets);
   await db.delete(liabilities);
   await db.delete(snapshots);
   await db.delete(financialProfile);
+}
+
+export async function resetAndSeedDatabase(db: Db) {
+  await clearAllData(db);
   await insertSampleData(db);
 }
 

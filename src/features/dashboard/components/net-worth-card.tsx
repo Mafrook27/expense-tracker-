@@ -98,11 +98,17 @@ export function NetWorthCard({
         </span>
       </div>
 
-      <NetWorthChart
-        series={chartSeries}
-        currency={currency}
-        numberMode={numberMode}
-      />
+      {chartSeries.length === 0 ? (
+        <div className="mt-4 flex h-44 items-center justify-center rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--background)] px-4 text-center text-xs text-[var(--muted-foreground)]">
+          No snapshots recorded yet. Add your accounts or assets, then record a snapshot to track net worth over time.
+        </div>
+      ) : (
+        <NetWorthChart
+          series={chartSeries}
+          currency={currency}
+          numberMode={numberMode}
+        />
+      )}
 
       <div className="mt-2 flex items-center justify-between text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
         <span>{firstDate ? formatShortDate(firstDate) : ""}</span>

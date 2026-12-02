@@ -27,11 +27,11 @@ export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
 
   const profile = profileRows[0] ?? {
     id: "profile-default",
-    monthlyIncome: 171200,
-    monthlyExpense: 43800,
-    termInsuranceCover: 10000000,
-    healthInsuranceCover: 500000,
-    dependents: 2,
+    monthlyIncome: 0,
+    monthlyExpense: 0,
+    termInsuranceCover: 0,
+    healthInsuranceCover: 0,
+    dependents: 0,
     updatedAt: new Date().toISOString(),
   };
 
@@ -74,7 +74,10 @@ export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
 
   // Term Insurance (benchmark: 12x annual income if dependents > 0 else 5x)
   const multiplier = profile.dependents > 0 ? 12 : 5;
-  const recommendedTerm = Math.max(2500000, profile.monthlyIncome * 12 * multiplier);
+  const recommendedTerm =
+    profile.monthlyIncome > 0
+      ? Math.max(2500000, profile.monthlyIncome * 12 * multiplier)
+      : 0;
   const termRatio =
     recommendedTerm > 0 ? Math.min(100, (profile.termInsuranceCover / recommendedTerm) * 100) : 0;
   const termStatus: HealthStatus =
