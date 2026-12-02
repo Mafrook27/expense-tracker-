@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpDown,
@@ -206,25 +205,25 @@ export function AssetsPageView({
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[var(--muted-foreground)]" />
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-[var(--muted-foreground)]" />
               <input
                 type="search"
                 placeholder="Search..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-44 rounded-[var(--radius)] border border-[var(--input)] bg-[var(--card)] py-1.5 pr-3 pl-8 text-xs text-[var(--foreground)] outline-none focus:border-[var(--ring)] sm:w-56"
+                className="w-44 rounded-xl border border-[var(--input)] bg-[var(--card)] py-1.5 pr-3 pl-8.5 text-xs text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)] sm:w-56"
               />
             </div>
 
-            <div className="inline-flex rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-0.5">
+            <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--card)] p-0.5">
               <button
                 type="button"
                 aria-label="Grid view"
                 onClick={() => setViewMode("grid")}
-                className={`rounded-[calc(var(--radius)-2px)] p-1.5 ${
+                className={`rounded-lg p-1.5 transition-colors ${
                   viewMode === "grid"
                     ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
-                    : "text-[var(--muted-foreground)]"
+                    : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -233,38 +232,42 @@ export function AssetsPageView({
                 type="button"
                 aria-label="List view"
                 onClick={() => setViewMode("list")}
-                className={`rounded-[calc(var(--radius)-2px)] p-1.5 ${
+                className={`rounded-lg p-1.5 transition-colors ${
                   viewMode === "list"
                     ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
-                    : "text-[var(--muted-foreground)]"
+                    : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <Link
-              href="/assets/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-95"
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] shadow-xs transition-all hover:opacity-95 active:scale-[0.98]"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Asset
-            </Link>
+            </button>
           </div>
         </div>
 
         {/* Underline Wealth Tabs */}
         <SectionTabs tabs={WEALTH_TABS} />
 
-        {/* Filter Bar matching Screenshot 2 */}
+        {/* Filter Bar */}
         <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
-          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 lg:col-span-6">
-            <span className="block text-[10px] font-medium text-[var(--muted-foreground)]">
+          <div className="surface-clay rounded-2xl px-3.5 py-2.5 lg:col-span-6">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
               Filter
             </span>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               {selectedCategories.length === 0 ? (
-                <span className="rounded bg-[var(--secondary)] px-2 py-0.5 text-xs font-medium text-[var(--foreground)]">
+                <span className="rounded-full bg-[var(--secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--foreground)]">
                   All Categories
                 </span>
               ) : (
@@ -273,7 +276,7 @@ export function AssetsPageView({
                     key={cat}
                     type="button"
                     onClick={() => toggleCategoryChip(cat)}
-                    className="inline-flex items-center gap-1 rounded bg-[var(--accent)] px-2 py-0.5 text-xs font-medium text-[var(--accent-foreground)]"
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-foreground)]"
                   >
                     <span>{ASSET_CATEGORY_LABELS[cat] ?? cat}</span>
                     <X className="h-3 w-3" />
@@ -299,8 +302,8 @@ export function AssetsPageView({
             </div>
           </div>
 
-          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 lg:col-span-3">
-            <label className="block text-[10px] font-medium text-[var(--muted-foreground)]">
+          <div className="surface-clay rounded-2xl px-3.5 py-2.5 lg:col-span-3">
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
               Tags
               <select
                 value={selectedTag}
@@ -318,11 +321,11 @@ export function AssetsPageView({
           </div>
 
           <div className="flex items-center gap-2 lg:col-span-3">
-            <div className="flex-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2">
-              <span className="block text-[10px] font-medium text-[var(--muted-foreground)]">
+            <div className="surface-clay flex-1 rounded-2xl px-3.5 py-2.5">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
                 Currency
               </span>
-              <span className="mt-1 inline-block rounded bg-[var(--accent)] px-2 py-0.5 text-xs font-medium text-[var(--accent-foreground)]">
+              <span className="mt-1 inline-block rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-foreground)]">
                 {currency}
               </span>
             </div>
@@ -334,7 +337,7 @@ export function AssetsPageView({
                   s === "value" ? "gain" : s === "gain" ? "name" : "value"
                 )
               }
-              className="flex h-full items-center gap-1 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)]"
+              className="surface-clay-interactive flex h-full items-center gap-1.5 rounded-2xl px-3.5 text-xs font-medium text-[var(--foreground)]"
             >
               <ArrowUpDown className="h-3.5 w-3.5" />
               <span className="capitalize">{sortBy}</span>
@@ -412,7 +415,7 @@ export function AssetsPageView({
               return (
                 <section
                   key={group.category}
-                  className="overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)]"
+                  className="surface-clay overflow-hidden rounded-2xl"
                 >
                   <button
                     type="button"
@@ -473,7 +476,7 @@ export function AssetsPageView({
                           return (
                             <div
                               key={item.id}
-                              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--background)]/50"
+                              className="group flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--background)]/55"
                             >
                               <div className="min-w-[180px] flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -525,7 +528,7 @@ export function AssetsPageView({
                                   </p>
                                 </div>
 
-                                <div className="flex items-center gap-1">
+                                <div className="flex items-center gap-1 opacity-75 transition-opacity group-hover:opacity-100">
                                   <button
                                     type="button"
                                     aria-label={`Edit ${item.name}`}
@@ -533,7 +536,7 @@ export function AssetsPageView({
                                       setEditing(item);
                                       setModalOpen(true);
                                     }}
-                                    className="rounded p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
+                                    className="rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
                                   >
                                     <Pencil className="h-3.5 w-3.5" />
                                   </button>
@@ -541,7 +544,7 @@ export function AssetsPageView({
                                     type="button"
                                     aria-label={`Delete ${item.name}`}
                                     onClick={() => handleDelete(item)}
-                                    className="rounded p-1.5 text-[var(--muted-foreground)] hover:bg-red-500/10 hover:text-[var(--destructive)]"
+                                    className="rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-red-500/10 hover:text-[var(--destructive)]"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -555,21 +558,26 @@ export function AssetsPageView({
                       <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] p-4 sm:grid-cols-2 lg:grid-cols-3">
                         {group.items.map((item) => {
                           const positiveGain = item.gainPct >= 0;
+                          const weightPct =
+                            filteredTotals.current > 0
+                              ? (item.currentValue / filteredTotals.current) * 100
+                              : 0;
                           return (
                             <div
                               key={item.id}
-                              className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] p-3.5"
+                              className="group surface-clay-interactive flex flex-col justify-between rounded-xl bg-[var(--background)] p-4"
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <div>
-                                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">
                                     {item.name}
                                   </p>
-                                  <p className="text-xs text-[var(--muted-foreground)]">
+                                  <p className="mt-0.5 truncate text-xs text-[var(--muted-foreground)]">
                                     {item.subType}
+                                    {item.institution ? ` · ${item.institution}` : ""}
                                   </p>
                                 </div>
-                                <div className="flex items-center gap-1">
+                                <div className="flex shrink-0 items-center gap-1 opacity-75 transition-opacity group-hover:opacity-100">
                                   <button
                                     type="button"
                                     aria-label={`Edit ${item.name}`}
@@ -577,7 +585,7 @@ export function AssetsPageView({
                                       setEditing(item);
                                       setModalOpen(true);
                                     }}
-                                    className="rounded p-1 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+                                    className="rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
                                   >
                                     <Pencil className="h-3 w-3" />
                                   </button>
@@ -585,30 +593,45 @@ export function AssetsPageView({
                                     type="button"
                                     aria-label={`Delete ${item.name}`}
                                     onClick={() => handleDelete(item)}
-                                    className="rounded p-1 text-[var(--muted-foreground)] hover:text-[var(--destructive)]"
+                                    className="rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-red-500/10 hover:text-[var(--destructive)]"
                                   >
                                     <Trash2 className="h-3 w-3" />
                                   </button>
                                 </div>
                               </div>
-                              <div className="mt-3 flex items-baseline justify-between tabular-nums">
-                                <span className="text-base font-semibold text-[var(--foreground)]">
-                                  {formatMoney(item.currentValue, {
-                                    currency,
-                                    mode: numberMode,
-                                    masked: privacyMode,
-                                  })}
-                                </span>
-                                <span
-                                  className={`text-xs font-medium ${
-                                    positiveGain
-                                      ? "text-[var(--primary)]"
-                                      : "text-[var(--destructive)]"
-                                  }`}
-                                >
-                                  {positiveGain ? "+" : ""}
-                                  {item.gainPct.toFixed(1)}%
-                                </span>
+
+                              <div className="mt-4">
+                                <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                                  <span className="text-base font-semibold text-[var(--foreground)]">
+                                    {formatMoney(item.currentValue, {
+                                      currency,
+                                      mode: numberMode,
+                                      masked: privacyMode,
+                                    })}
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                      positiveGain
+                                        ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
+                                        : "bg-red-500/10 text-[var(--destructive)]"
+                                    }`}
+                                  >
+                                    {positiveGain ? "+" : ""}
+                                    {item.gainPct.toFixed(1)}%
+                                  </span>
+                                </div>
+
+                                <div className="mt-2.5 flex items-center gap-2">
+                                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--secondary)]">
+                                    <div
+                                      style={{ width: `${Math.min(100, weightPct)}%` }}
+                                      className="h-full rounded-full bg-[var(--primary)]/70"
+                                    />
+                                  </div>
+                                  <span className="text-[10px] font-medium tabular-nums text-[var(--muted-foreground)]">
+                                    {weightPct.toFixed(1)}%
+                                  </span>
+                                </div>
                               </div>
                             </div>
                           );

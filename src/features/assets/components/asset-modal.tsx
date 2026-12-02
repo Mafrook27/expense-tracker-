@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { ASSET_CATEGORY_LABELS } from "@/shared/lib/format";
+import { ASSET_CATEGORY_LABELS, formatMoney } from "@/shared/lib/format";
+import { usePreferences } from "@/shared/providers/preferences-provider";
 import type { AssetCategory, AssetItem } from "@/features/assets/types";
 
 interface AssetModalProps {
@@ -15,12 +16,27 @@ interface AssetModalProps {
 
 const CATEGORIES = Object.entries(ASSET_CATEGORY_LABELS) as [AssetCategory, string][];
 
+const SUBTYPE_PLACEHOLDER: Record<AssetCategory, string> = {
+  EQUITY: "Index Mutual Fund / Direct Equity",
+  DEBT: "PPF / EPF / Fixed Deposit",
+  REAL_ESTATE: "Residential / Commercial Property",
+  COMMODITIES: "Gold / SGB / Silver ETF",
+  CASH_SAVINGS: "Liquid Fund / Savings",
+  CRYPTO: "BTC / ETH / Hardware Wallet",
+  ALTERNATIVES: "REIT / InvIT / Angel",
+  OTHER: "Alternative / Other Holding",
+};
+
 export function AssetModal(props: AssetModalProps) {
   if (!props.open) return null;
   return <AssetModalForm key={props.editing?.id ?? "new-asset"} {...props} />;
 }
 
 function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
+  const {
+    state: { currency, numberMode, privacyMode },
+  } = usePreferences();
+
   const [name, setName] = useState(editing?.name ?? "");
   const [category, setCategory] = useState<AssetCategory>(
     editing?.category ?? "EQUITY"
@@ -45,11 +61,21 @@ function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const invNum = Number(investedAmount);
+  const curNum = Number(currentValue);
+  const showPnlPreview =
+    investedAmount.trim() !== "" &&
+    currentValue.trim() !== "" &&
+    Number.isFinite(invNum) &&
+    Number.isFinite(curNum) &&
+    invNum >= 0 &&
+    curNum >= 0;
+  const pnlDelta = curNum - invNum;
+  const pnlPct = invNum > 0 ? (pnlDelta / invNum) * 100 : 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const inv = Number(investedAmount);
-    const cur = Number(currentValue);
-    if (!Number.isFinite(inv) || inv < 0 || !Number.isFinite(cur) || cur < 0) {
+    if (!Number.isFinite(invNum) || invNum < 0 || !Number.isFinite(curNum) || curNum < 0) {
       toast.error("Enter valid non-negative amounts");
       return;
     }
@@ -60,8 +86,8 @@ function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
         name: name.trim(),
         category,
         subType: subType.trim(),
-        investedAmount: inv,
-        currentValue: cur,
+        investedAmount: invNum,
+        currentValue: curNum,
         currency: "INR",
         geography: geography.trim() || "India",
         institution: institution.trim() ? institution.trim() : null,
@@ -90,53 +116,76 @@ function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="asset-modal-title"
     >
-      <div className="w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5 shadow-lg">
-        <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
-          <h2 id="asset-modal-title" className="font-display text-xl text-[var(--foreground)]">
-            {editing ? "Edit Asset" : "Add Asset"}
-          </h2>
+      <div className="surface-clay animate-modal-enter max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl p-6 shadow-2xl">
+        <div className="mb-4 flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2
+              id="asset-modal-title"
+              className="font-display text-2xl tracking-tight text-[var(--foreground)]"
+            >
+              {editing ? "Edit Asset" : "Add Asset"}
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              Track cost basis, current valuation, and portfolio tags.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <label className="block text-xs font-medium text-[var(--muted-foreground)]">
-            Holding Name
-            <input
-              type="text"
-              required
-              placeholder="e.g., NIFTYBEES or PPF Account"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-medium text-[var(--muted-foreground)]">
-              Category
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as AssetCategory)}
-                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-2.5 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
-              >
-                {CATEGORIES.map(([key, label]) => (
-                  <option key={key} value={key}>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Category Pills */}
+          <div>
+            <span className="mb-1.5 block text-xs font-medium text-[var(--muted-foreground)]">
+              Asset Class
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {CATEGORIES.map(([key, label]) => {
+                const active = category === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCategory(key)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-[0.98] ${
+                      active
+                        ? "border-[var(--primary)] bg-[var(--accent)] text-[var(--accent-foreground)] shadow-2xs"
+                        : "border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]"
+                    }`}
+                  >
                     {label}
-                  </option>
-                ))}
-              </select>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-medium text-[var(--muted-foreground)]">
+              Holding Name
+              <input
+                type="text"
+                required
+                autoFocus
+                placeholder="e.g., NIFTYBEES or PPF Account"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
+              />
             </label>
 
             <label className="block text-xs font-medium text-[var(--muted-foreground)]">
@@ -144,10 +193,10 @@ function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
               <input
                 type="text"
                 required
-                placeholder="ETF / Mutual Fund"
+                placeholder={SUBTYPE_PLACEHOLDER[category]}
                 value={subType}
                 onChange={(e) => setSubType(e.target.value)}
-                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
               />
             </label>
           </div>
@@ -163,7 +212,7 @@ function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
                 placeholder="500000"
                 value={investedAmount}
                 onChange={(e) => setInvestedAmount(e.target.value)}
-                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm tabular-nums text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-sm font-semibold tabular-nums text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
               />
             </label>
 
@@ -177,20 +226,42 @@ function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
                 placeholder="620000"
                 value={currentValue}
                 onChange={(e) => setCurrentValue(e.target.value)}
-                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm tabular-nums text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-sm font-semibold tabular-nums text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
               />
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          {showPnlPreview ? (
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--background)]/75 px-3.5 py-2 text-xs">
+              <span className="font-medium text-[var(--muted-foreground)]">
+                Unrealized P&amp;L
+              </span>
+              <span
+                className={`font-semibold tabular-nums ${
+                  pnlDelta >= 0 ? "text-[var(--primary)]" : "text-[var(--destructive)]"
+                }`}
+              >
+                {formatMoney(pnlDelta, {
+                  currency,
+                  mode: numberMode,
+                  signed: true,
+                  masked: privacyMode,
+                })}{" "}
+                ({pnlDelta >= 0 ? "+" : ""}
+                {pnlPct.toFixed(1)}%)
+              </span>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-xs font-medium text-[var(--muted-foreground)]">
               Institution / Broker
               <input
                 type="text"
-                placeholder="Zerodha, SBI, etc."
+                placeholder="Zerodha, SBI, Groww..."
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
-                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
               />
             </label>
 
@@ -201,37 +272,42 @@ function AssetModalForm({ onClose, editing, onSaved }: AssetModalProps) {
                 placeholder="India / USA"
                 value={geography}
                 onChange={(e) => setGeography(e.target.value)}
-                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
               />
             </label>
           </div>
 
           <label className="block text-xs font-medium text-[var(--muted-foreground)]">
-            Tags (comma-separated, e.g. emergency, retirement)
+            Tags (comma-separated)
             <input
               type="text"
-              placeholder="core, emergency"
+              placeholder="core, retirement, emergency"
               value={tags}
               onChange={(e) => setTags(e.target.value)}
-              className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+              className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
             />
           </label>
 
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-[var(--radius)] border border-[var(--border)] px-3.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-[var(--radius)] bg-[var(--primary)] px-4 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-60"
-            >
-              {submitting ? "Saving..." : editing ? "Save changes" : "Add Asset"}
-            </button>
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3.5">
+            <span className="hidden text-[11px] text-[var(--muted-foreground)] sm:inline">
+              Esc to close
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-medium text-[var(--primary-foreground)] shadow-xs transition-all hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
+              >
+                {submitting ? "Saving..." : editing ? "Save Changes" : "Add Asset"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

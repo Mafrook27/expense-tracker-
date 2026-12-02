@@ -111,15 +111,16 @@ export function LedgerPageView({
     void fetchFiltered(next);
   };
 
-  const handleDelete = async (tx: LedgerTransaction) => {
-    try {
-      const res = await fetch(`/api/transactions/${tx.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Delete failed");
-      toast.success(`Removed "${tx.description}"`);
-      await fetchFiltered(filters);
-    } catch {
-      toast.error("Could not delete entry");
-    }
+  const resetFilters = () => {
+    const next: FilterState = {
+      type: "ALL",
+      category: "ALL",
+      month: "ALL",
+      accountId: "ALL",
+      search: "",
+    };
+    setFilters(next);
+    void fetchFiltered(next);
   };
 
   const openNewModal = (type: TransactionType = "EXPENSE") => {
@@ -132,9 +133,20 @@ export function LedgerPageView({
     if (kind === "expense") openNewModal("EXPENSE");
     else if (kind === "income") openNewModal("INCOME");
     else if (kind === "asset") router.push("/assets?new=1");
-    else if (kind === "liability") router.push("/liabilities?new=1");
+    else if (kind === "liability") router.push("/liabilities/new");
     else if (kind === "account") router.push("/accounts?new=1");
     else if (kind === "snapshot") router.push("/wealth-insights?tab=snapshots&new=1");
+  };
+
+  const handleDelete = async (tx: LedgerTransaction) => {
+    try {
+      const res = await fetch(`/api/transactions/${tx.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      toast.success(`Removed "${tx.description}"`);
+      await fetchFiltered(filters);
+    } catch {
+      toast.error("Could not delete entry");
+    }
   };
 
   return (
@@ -149,13 +161,14 @@ export function LedgerPageView({
               Transactions
             </h1>
             <p className="text-xs text-[var(--muted-foreground)]">
-              {summary.count} entries · filter, edit, and reconcile cash flow
+              {summary.count} {summary.count === 1 ? "entry" : "entries"} · filter,
+              edit, and reconcile cash flow
             </p>
           </div>
           <div className="flex items-center gap-2">
             <a
               href="/api/export?format=csv"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--foreground)] shadow-2xs transition-colors hover:bg-[var(--secondary)]"
             >
               <Download className="h-3.5 w-3.5" />
               Export CSV
@@ -163,7 +176,7 @@ export function LedgerPageView({
             <button
               type="button"
               onClick={() => openNewModal("EXPENSE")}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] shadow-xs transition-all hover:opacity-95 active:scale-[0.98]"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Transaction
@@ -191,6 +204,7 @@ export function LedgerPageView({
           onMonthChange={(v) => updateFilter("month", v)}
           search={filters.search}
           onSearchChange={(v) => updateFilter("search", v)}
+          onReset={resetFilters}
           accounts={accounts}
           monthOptions={monthOptions}
         />
@@ -206,6 +220,7 @@ export function LedgerPageView({
             setModalOpen(true);
           }}
           onDelete={handleDelete}
+          onAddNew={() => openNewModal("EXPENSE")}
         />
       </div>
 

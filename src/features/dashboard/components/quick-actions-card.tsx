@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Camera, Coins, Upload } from "lucide-react";
+import {
+  HiArrowDownTray,
+  HiArrowUpRight,
+  HiBanknotes,
+  HiCamera,
+  HiOutlineArrowDownTray,
+  HiOutlineArrowUpRight,
+  HiOutlineBanknotes,
+  HiOutlineCamera,
+} from "react-icons/hi2";
 import type { TransactionType } from "@/shared/lib/format";
+import { SwapIcon } from "@/shared/ui/swap-icon";
 
 interface QuickActionsCardProps {
   onOpenEntry: (type: TransactionType) => void;
@@ -18,42 +28,70 @@ export function QuickActionsCard({ onOpenEntry }: QuickActionsCardProps) {
         <button
           type="button"
           onClick={() => onOpenEntry("EXPENSE")}
-          className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-4 text-xs font-medium text-[var(--foreground)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--secondary)]/50"
+          className="group surface-clay-interactive flex flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center active:scale-[0.98]"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-red-500/10 text-[var(--destructive)]">
-            <ArrowUpRight className="h-4 w-4" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--terracotta-soft)] text-[var(--terracotta)] transition-transform duration-200 group-hover:scale-105">
+            <SwapIcon
+              outline={HiOutlineArrowUpRight}
+              solid={HiArrowUpRight}
+              className="h-4 w-4"
+            />
           </span>
-          <span>Expense</span>
+          <div>
+            <p className="text-xs font-semibold text-[var(--foreground)]">Expense</p>
+            <p className="text-[10px] text-[var(--muted-foreground)]">Log outflow</p>
+          </div>
         </button>
 
         <Link
           href="/assets?new=1"
-          className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-4 text-xs font-medium text-[var(--foreground)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--secondary)]/50"
+          className="group surface-clay-interactive flex flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center active:scale-[0.98]"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-500/10 text-[var(--chart-1)]">
-            <Coins className="h-4 w-4" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-500/12 text-[#1E4D8C] transition-transform duration-200 group-hover:scale-105 dark:text-[#5A8FD6]">
+            <SwapIcon
+              outline={HiOutlineBanknotes}
+              solid={HiBanknotes}
+              className="h-4 w-4"
+            />
           </span>
-          <span>Asset</span>
+          <div>
+            <p className="text-xs font-semibold text-[var(--foreground)]">Asset</p>
+            <p className="text-[10px] text-[var(--muted-foreground)]">Add holding</p>
+          </div>
         </Link>
 
         <Link
           href="/wealth-insights?tab=snapshots&new=1"
-          className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-4 text-xs font-medium text-[var(--foreground)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--secondary)]/50"
+          className="group surface-clay-interactive flex flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center active:scale-[0.98]"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/10 text-[var(--chart-3)]">
-            <Camera className="h-4 w-4" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/12 text-[#B7791F] transition-transform duration-200 group-hover:scale-105 dark:text-[#D4A030]">
+            <SwapIcon
+              outline={HiOutlineCamera}
+              solid={HiCamera}
+              className="h-4 w-4"
+            />
           </span>
-          <span>Snapshot</span>
+          <div>
+            <p className="text-xs font-semibold text-[var(--foreground)]">Snapshot</p>
+            <p className="text-[10px] text-[var(--muted-foreground)]">Save net worth</p>
+          </div>
         </Link>
 
         <a
           href="/api/export?format=csv"
-          className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-4 text-xs font-medium text-[var(--foreground)] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--secondary)]/50"
+          className="group surface-clay-interactive flex flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center active:scale-[0.98]"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)]">
-            <Upload className="h-4 w-4" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] transition-transform duration-200 group-hover:scale-105">
+            <SwapIcon
+              outline={HiOutlineArrowDownTray}
+              solid={HiArrowDownTray}
+              className="h-4 w-4"
+            />
           </span>
-          <span>Export</span>
+          <div>
+            <p className="text-xs font-semibold text-[var(--foreground)]">Export</p>
+            <p className="text-[10px] text-[var(--muted-foreground)]">Download CSV</p>
+          </div>
         </a>
       </div>
     </section>

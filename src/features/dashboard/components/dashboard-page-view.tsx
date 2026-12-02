@@ -48,7 +48,7 @@ export function DashboardPageView({
     if (kind === "expense") openEntryModal("EXPENSE");
     else if (kind === "income") openEntryModal("INCOME");
     else if (kind === "asset") router.push("/assets?new=1");
-    else if (kind === "liability") router.push("/liabilities?new=1");
+    else if (kind === "liability") router.push("/liabilities/new");
     else if (kind === "account") router.push("/accounts?new=1");
     else if (kind === "snapshot") router.push("/wealth-insights?tab=snapshots&new=1");
   };

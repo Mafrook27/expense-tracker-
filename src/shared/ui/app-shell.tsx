@@ -56,6 +56,7 @@ import {
   type SidebarToolLink,
 } from "@/shared/config/navigation";
 import { usePreferences } from "@/shared/providers/preferences-provider";
+import { BrandLogo } from "@/shared/ui/brand-logo";
 import { SwapIcon } from "@/shared/ui/swap-icon";
 
 export type QuickAddKind =
@@ -247,22 +248,9 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
           href="/"
           onClick={() => setMobileOpen(false)}
           title={BRAND.name}
-          className="flex items-baseline gap-0.5"
+          className="inline-flex items-center"
         >
-          {isCompact ? (
-            <span className="font-display text-2xl tracking-tight text-[var(--primary)]">
-              O
-            </span>
-          ) : (
-            <>
-              <span className="font-display text-2xl tracking-tight text-[var(--foreground)]">
-                {BRAND.name}
-              </span>
-              <span className="font-display text-2xl text-[var(--primary)]">
-                {BRAND.wordmarkDot}
-              </span>
-            </>
-          )}
+          <BrandLogo compact={isCompact} />
         </Link>
 
         {!isCompact ? (
@@ -551,10 +539,9 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
             >
               <HiOutlineBars3 className="h-4 w-4" />
             </button>
-            <span className="font-display text-lg text-[var(--foreground)] md:hidden">
-              {BRAND.name}
-              <span className="text-[var(--primary)]">{BRAND.wordmarkDot}</span>
-            </span>
+            <Link href="/" className="md:hidden">
+              <BrandLogo size="sm" />
+            </Link>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -628,7 +615,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8">
+        <main className="animate-page-enter mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8">
           {children}
         </main>
       </div>
