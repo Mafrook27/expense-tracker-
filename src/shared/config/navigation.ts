@@ -5,6 +5,12 @@ export interface SidebarNavItem {
   readonly matchPrefixes: readonly string[];
 }
 
+export interface SidebarToolLink {
+  readonly label: string;
+  readonly href: string;
+  readonly icon: "import" | "calculators";
+}
+
 export interface SectionTabItem {
   readonly label: string;
   readonly href: string;
@@ -24,7 +30,7 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
     label: "Wealth",
     href: "/assets",
     icon: "wealth",
-    matchPrefixes: ["/assets", "/liabilities", "/wealth-insights"],
+    matchPrefixes: ["/assets", "/liabilities", "/wealth-insights", "/allocation"],
   },
   {
     label: "Accounts",
@@ -46,10 +52,24 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
   },
 ];
 
+export const SIDEBAR_TOOL_LINKS: readonly SidebarToolLink[] = [
+  {
+    label: "Import",
+    href: "/import",
+    icon: "import",
+  },
+  {
+    label: "Calculators",
+    href: "/calculators",
+    icon: "calculators",
+  },
+];
+
 export const WEALTH_TABS: readonly SectionTabItem[] = [
   { label: "Assets", href: "/assets" },
   { label: "Liabilities", href: "/liabilities" },
   { label: "Insights", href: "/wealth-insights" },
+  { label: "Allocation", href: "/allocation" },
 ];
 
 export const MONEY_TABS: readonly SectionTabItem[] = [

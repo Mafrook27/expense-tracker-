@@ -4,14 +4,17 @@ import { cn } from "@/shared/lib/cn";
 export function CardRoot({
   className,
   children,
+  interactive = false,
 }: {
   className?: string;
   children: React.ReactNode;
+  interactive?: boolean;
 }) {
   return (
     <section
       className={cn(
-        "rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5",
+        "rounded-xl p-5",
+        interactive ? "surface-clay-interactive" : "surface-clay",
         className
       )}
     >
@@ -28,7 +31,7 @@ export function CardHeader({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-2", className)}>
+    <div className={cn("flex flex-wrap items-start justify-between gap-2.5", className)}>
       {children}
     </div>
   );
@@ -42,7 +45,12 @@ export function CardTitle({
   children: React.ReactNode;
 }) {
   return (
-    <h2 className={cn("font-editorial text-lg font-semibold text-[var(--foreground)]", className)}>
+    <h2
+      className={cn(
+        "font-editorial text-lg font-semibold tracking-tight text-[var(--foreground)]",
+        className
+      )}
+    >
       {children}
     </h2>
   );
@@ -56,7 +64,9 @@ export function CardDescription({
   children: React.ReactNode;
 }) {
   return (
-    <p className={cn("text-xs text-[var(--muted-foreground)]", className)}>{children}</p>
+    <p className={cn("text-xs leading-relaxed text-[var(--muted-foreground)]", className)}>
+      {children}
+    </p>
   );
 }
 
@@ -67,5 +77,5 @@ export function CardBody({
   className?: string;
   children: React.ReactNode;
 }) {
-  return <div className={cn("mt-3", className)}>{children}</div>;
+  return <div className={cn("mt-3.5", className)}>{children}</div>;
 }

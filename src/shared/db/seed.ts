@@ -2,9 +2,11 @@ import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import type * as schema from "./schema";
 import {
   accounts,
+  allocationTargets,
   assets,
   financialProfile,
   liabilities,
+  sipPlans,
   snapshots,
   transactions,
 } from "./schema";
@@ -39,6 +41,8 @@ export async function clearAllData(db: Db) {
   await db.delete(liabilities);
   await db.delete(snapshots);
   await db.delete(financialProfile);
+  await db.delete(allocationTargets);
+  await db.delete(sipPlans);
 }
 
 export async function resetAndSeedDatabase(db: Db) {

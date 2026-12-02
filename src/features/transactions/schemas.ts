@@ -16,6 +16,7 @@ export const createTransactionSchema = z.object({
   currency: z.string().min(3).max(6).default("INR"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
   isRecurring: z.boolean().default(false),
+  tags: z.string().max(160).optional().default(""),
   notes: z.string().max(400).nullable().optional(),
 });
 

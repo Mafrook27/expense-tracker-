@@ -4,6 +4,9 @@ export type LiabilityType =
   | "PERSONAL_LOAN"
   | "EDUCATION_LOAN"
   | "CREDIT_CARD"
+  | "GOLD_LOAN"
+  | "BUSINESS_LOAN"
+  | "FRIENDS_FAMILY"
   | "OTHER";
 
 export interface LiabilityItem {

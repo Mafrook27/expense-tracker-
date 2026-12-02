@@ -11,6 +11,7 @@ export interface PreferencesState {
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
   privacyMode: boolean;
+  sidebarCollapsed: boolean;
   refreshTick: number;
 }
 
@@ -19,6 +20,7 @@ export interface PreferencesActions {
   setCurrency: (currency: SupportedCurrency) => void;
   toggleNumberMode: () => void;
   togglePrivacyMode: () => void;
+  toggleSidebarCollapsed: () => void;
   triggerRefresh: () => void;
 }
 
@@ -62,6 +64,11 @@ function readPrivacyMode(): boolean {
   return localStorage.getItem("outlay:privacy") === "true";
 }
 
+function readSidebarCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem("outlay:sidebar-collapsed") === "true";
+}
+
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
   const theme = useSyncExternalStore<Theme>(subscribePrefs, readTheme, () => "light");
   const currency = useSyncExternalStore<SupportedCurrency>(
@@ -77,6 +84,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const privacyMode = useSyncExternalStore<boolean>(
     subscribePrefs,
     readPrivacyMode,
+    () => false
+  );
+  const sidebarCollapsed = useSyncExternalStore<boolean>(
+    subscribePrefs,
+    readSidebarCollapsed,
     () => false
   );
   const [refreshTick, setRefreshTick] = useState(0);
@@ -108,17 +120,31 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     window.dispatchEvent(new Event(PREFS_EVENT));
   };
 
+  const toggleSidebarCollapsed = () => {
+    const next = !readSidebarCollapsed();
+    localStorage.setItem("outlay:sidebar-collapsed", String(next));
+    window.dispatchEvent(new Event(PREFS_EVENT));
+  };
+
   const triggerRefresh = () => setRefreshTick((n) => n + 1);
 
   return (
     <PreferencesContext
       value={{
-        state: { theme, currency, numberMode, privacyMode, refreshTick },
+        state: {
+          theme,
+          currency,
+          numberMode,
+          privacyMode,
+          sidebarCollapsed,
+          refreshTick,
+        },
         actions: {
           toggleTheme,
           setCurrency,
           toggleNumberMode,
           togglePrivacyMode,
+          toggleSidebarCollapsed,
           triggerRefresh,
         },
       }}

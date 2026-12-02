@@ -10,6 +10,7 @@ export const assets = sqliteTable("assets", {
   currency: text("currency").notNull().default("INR"),
   geography: text("geography").notNull().default("India"),
   institution: text("institution"),
+  accountId: text("account_id"),
   tags: text("tags").notNull().default(""),
   updatedAt: text("updated_at").notNull(),
 });

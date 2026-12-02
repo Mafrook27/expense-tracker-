@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -80,17 +81,13 @@ export function LiabilitiesPageView({
               and credit balances
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-90"
+          <Link
+            href="/liabilities/new"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-95"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Liability
-          </button>
+          </Link>
         </div>
 
         <SectionTabs tabs={WEALTH_TABS} />

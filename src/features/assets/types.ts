@@ -5,6 +5,7 @@ export type AssetCategory =
   | "COMMODITIES"
   | "CASH_SAVINGS"
   | "CRYPTO"
+  | "ALTERNATIVES"
   | "OTHER";
 
 export interface AssetItem {

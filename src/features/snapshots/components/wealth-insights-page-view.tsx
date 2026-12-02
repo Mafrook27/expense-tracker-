@@ -4,15 +4,21 @@ import React, { useCallback, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  HiOutlineCamera,
+  HiOutlineChevronRight,
+  HiOutlinePencil,
+  HiOutlinePlus,
+  HiOutlineTrash,
+} from "react-icons/hi2";
 import { toast } from "sonner";
 import { WEALTH_TABS } from "@/shared/config/navigation";
 import { formatMoney, formatShortDate } from "@/shared/lib/format";
 import { usePreferences } from "@/shared/providers/preferences-provider";
 import { AppShell, type QuickAddKind } from "@/shared/ui/app-shell";
 import { CardHeader, CardRoot, CardTitle } from "@/shared/ui/card";
-import { ChartSkeleton } from "@/shared/ui/chart-skeleton";
 import { SectionTabs } from "@/shared/ui/section-tabs";
+import { SkeletonBlock } from "@/shared/ui/skeleton";
 import type { SnapshotChartMetric } from "@/features/snapshots/components/snapshot-history-chart";
 import { SnapshotModal } from "@/features/snapshots/components/snapshot-modal";
 import type {
@@ -24,9 +30,19 @@ const SnapshotHistoryChart = dynamic(
   () => import("@/features/snapshots/components/snapshot-history-chart"),
   {
     ssr: false,
-    loading: () => <ChartSkeleton className="mt-4 h-56" />,
+    loading: () => <SkeletonBlock className="mt-4 h-60 w-full rounded-lg" />,
   }
 );
+
+const CLASS_SEGMENT_COLORS = [
+  "#334155",
+  "#2563EB",
+  "#246141",
+  "#D97706",
+  "#7C3AED",
+  "#C2593F",
+  "#64748B",
+];
 
 interface WealthInsightsPageViewProps {
   initialData: PortfolioInsightsPayload;
@@ -76,14 +92,15 @@ export function WealthInsightsPageView({
       setEditing(null);
       setModalMode("live");
       setModalOpen(true);
-    } else if (kind === "expense") router.push("/transactions?new=EXPENSE");
-    else if (kind === "income") router.push("/transactions?new=INCOME");
-    else if (kind === "asset") router.push("/assets?new=1");
-    else if (kind === "liability") router.push("/liabilities?new=1");
+    } else if (kind === "expense") router.push("/transactions/new?type=EXPENSE");
+    else if (kind === "income") router.push("/transactions/new?type=INCOME");
+    else if (kind === "asset") router.push("/assets/new");
+    else if (kind === "liability") router.push("/liabilities/new");
     else if (kind === "account") router.push("/accounts?new=1");
   };
 
   const positiveGain = data.portfolioGain >= 0;
+  const firstSnapshotDate = data.snapshots[0]?.date;
 
   return (
     <AppShell onQuickAdd={handleQuickAdd} onDataReset={reload}>
@@ -92,7 +109,9 @@ export function WealthInsightsPageView({
           <div>
             <h1 className="font-display text-3xl text-[var(--foreground)]">Insights</h1>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Gains, asset classes, and net worth snapshot history
+              {activeTab === "snapshots"
+                ? `${data.snapshotStats.count} snapshot${data.snapshotStats.count === 1 ? "" : "s"}${firstSnapshotDate ? ` · Tracking since ${formatShortDate(firstSnapshotDate)}` : ""}`
+                : "Gains, asset classes and biggest holdings"}
             </p>
           </div>
 
@@ -105,9 +124,9 @@ export function WealthInsightsPageView({
                 setModalMode("manual");
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)]"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <HiOutlinePlus className="h-3.5 w-3.5" />
               Add Past Entry
             </button>
             <button
@@ -118,10 +137,10 @@ export function WealthInsightsPageView({
                 setModalMode("live");
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-medium text-[var(--primary-foreground)] hover:opacity-95"
             >
-              <Camera className="h-3.5 w-3.5" />
-              Take Snapshot
+              <HiOutlineCamera className="h-3.5 w-3.5" />
+              Take New Snapshot
             </button>
           </div>
         </div>
@@ -129,13 +148,13 @@ export function WealthInsightsPageView({
         <SectionTabs tabs={WEALTH_TABS} />
 
         {/* Sub-view Pill Switcher: Investments | Snapshots */}
-        <div className="inline-flex rounded-[var(--radius)] bg-[var(--secondary)] p-1">
+        <div className="inline-flex rounded-xl bg-[var(--secondary)] p-1">
           <button
             type="button"
             onClick={() => setActiveTab("investments")}
-            className={`rounded-[calc(var(--radius)-2px)] px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
               activeTab === "investments"
-                ? "bg-[var(--card)] text-[var(--foreground)] shadow-xs"
+                ? "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-xs"
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
             }`}
           >
@@ -144,9 +163,9 @@ export function WealthInsightsPageView({
           <button
             type="button"
             onClick={() => setActiveTab("snapshots")}
-            className={`rounded-[calc(var(--radius)-2px)] px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
               activeTab === "snapshots"
-                ? "bg-[var(--card)] text-[var(--foreground)] shadow-xs"
+                ? "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-xs"
                 : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
             }`}
           >
@@ -158,29 +177,38 @@ export function WealthInsightsPageView({
           <div className="space-y-5">
             <CardRoot>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-                Portfolio Current Value
+                Current Value
               </p>
-              <div className="mt-2 flex flex-wrap items-baseline justify-between gap-4">
-                <p className="font-display text-3xl tabular-nums text-[var(--foreground)]">
-                  {formatMoney(data.portfolioCurrentValue, {
-                    currency,
-                    mode: numberMode,
-                    masked: privacyMode,
-                  })}
-                </p>
-                <div className="flex items-center gap-5 text-xs tabular-nums">
-                  <span className="text-[var(--muted-foreground)]">
-                    Invested{" "}
-                    <strong className="font-semibold text-[var(--foreground)]">
-                      {formatMoney(data.portfolioInvested, {
-                        currency,
-                        mode: numberMode,
-                        masked: privacyMode,
-                      })}
-                    </strong>
-                  </span>
-                  <span
-                    className={`font-semibold ${
+              <p className="mt-1.5 font-display text-3xl tabular-nums text-[var(--foreground)]">
+                {formatMoney(data.portfolioCurrentValue, {
+                  currency,
+                  mode: numberMode,
+                  masked: privacyMode,
+                })}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
+                Values reflect saved holdings across your ledger
+              </p>
+
+              <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[var(--border)] pt-3.5 text-xs tabular-nums">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Invested
+                  </p>
+                  <p className="mt-1 text-base font-semibold text-[var(--foreground)]">
+                    {formatMoney(data.portfolioInvested, {
+                      currency,
+                      mode: numberMode,
+                      masked: privacyMode,
+                    })}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Overall Gain
+                  </p>
+                  <p
+                    className={`mt-1 text-base font-semibold ${
                       positiveGain ? "text-[var(--primary)]" : "text-[var(--destructive)]"
                     }`}
                   >
@@ -192,66 +220,122 @@ export function WealthInsightsPageView({
                     })}{" "}
                     ({positiveGain ? "+" : ""}
                     {data.portfolioGainPct.toFixed(1)}%)
-                  </span>
+                  </p>
                 </div>
               </div>
             </CardRoot>
 
             <CardRoot>
+              <CardTitle className="text-sm font-semibold">Monthly investments</CardTitle>
+              <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+                Record a buy on a holding, or add a transaction in the Investment category, to track how much you deploy each month.
+              </p>
+              <Link
+                href="/transactions?type=INVESTMENT"
+                className="mt-2.5 inline-block text-xs font-medium text-[var(--primary)] hover:underline"
+              >
+                Go to transactions →
+              </Link>
+            </CardRoot>
+
+            <CardRoot>
               <CardHeader className="items-center">
-                <CardTitle>By Asset Class</CardTitle>
+                <CardTitle>By asset class</CardTitle>
                 <Link
-                  href="/assets"
+                  href="/allocation"
                   className="text-xs font-medium text-[var(--primary)] hover:underline"
                 >
-                  Inspect assets →
+                  See allocation →
                 </Link>
               </CardHeader>
 
-              <div className="mt-4 space-y-2.5">
-                {data.byAssetClass.map((cls) => {
-                  const pos = cls.gainPct >= 0;
-                  return (
-                    <Link
-                      key={cls.category}
-                      href={`/assets?category=${cls.category}`}
-                      className="block rounded-[var(--radius)] border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 hover:border-[var(--primary)]/40"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[var(--foreground)]">
-                          {cls.label}{" "}
-                          <span className="font-normal text-[var(--muted-foreground)]">
-                            ({cls.sharePct.toFixed(0)}%)
-                          </span>
-                        </span>
-                        <span className="tabular-nums">
-                          <strong className="font-semibold text-[var(--foreground)]">
-                            {formatMoney(cls.currentValue, {
-                              currency,
-                              mode: numberMode,
-                              masked: privacyMode,
-                            })}
-                          </strong>{" "}
-                          <span
-                            className={
-                              pos ? "text-[var(--primary)]" : "text-[var(--destructive)]"
-                            }
-                          >
-                            {pos ? "+" : ""}
-                            {cls.gainPct.toFixed(1)}%
-                          </span>
-                        </span>
-                      </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
-                        <div
-                          style={{ width: `${Math.min(100, cls.sharePct)}%` }}
-                          className="h-full bg-[var(--primary)]"
-                        />
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
+              {data.byAssetClass.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[var(--muted-foreground)]">
+                  No asset holdings recorded yet.
+                </p>
+              ) : (
+                <>
+                  {/* Multi-segment horizontal composition bar */}
+                  <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
+                    {data.byAssetClass.map((cls, i) => (
+                      <div
+                        key={cls.category}
+                        style={{
+                          width: `${Math.max(2, cls.sharePct)}%`,
+                          backgroundColor:
+                            CLASS_SEGMENT_COLORS[i % CLASS_SEGMENT_COLORS.length],
+                        }}
+                        title={`${cls.label}: ${cls.sharePct.toFixed(1)}%`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="mt-4 divide-y divide-[var(--border)]">
+                    {data.byAssetClass.map((cls, i) => {
+                      const pos = cls.gainPct >= 0;
+                      const dotColor =
+                        CLASS_SEGMENT_COLORS[i % CLASS_SEGMENT_COLORS.length];
+                      return (
+                        <Link
+                          key={cls.category}
+                          href={`/assets?category=${cls.category}`}
+                          className="flex items-center justify-between gap-3 py-3 text-xs transition-colors hover:bg-[var(--background)]/70"
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: dotColor }}
+                            />
+                            <div>
+                              <p className="font-semibold text-[var(--foreground)]">
+                                {cls.label}{" "}
+                                <span className="font-normal text-[var(--muted-foreground)]">
+                                  {cls.sharePct.toFixed(0)}%
+                                </span>
+                              </p>
+                              <p className="mt-0.5 text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                                Invested{" "}
+                                {formatMoney(cls.investedAmount, {
+                                  currency,
+                                  mode: numberMode,
+                                  masked: privacyMode,
+                                })}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-right tabular-nums">
+                            <div>
+                              <p className="font-semibold text-[var(--foreground)]">
+                                {formatMoney(cls.currentValue, {
+                                  currency,
+                                  mode: numberMode,
+                                  masked: privacyMode,
+                                })}
+                              </p>
+                              <p
+                                className={`text-[11px] font-medium ${
+                                  pos ? "text-[var(--primary)]" : "text-[var(--destructive)]"
+                                }`}
+                              >
+                                {formatMoney(cls.gain, {
+                                  currency,
+                                  mode: numberMode,
+                                  signed: true,
+                                  masked: privacyMode,
+                                })}{" "}
+                                ({pos ? "+" : ""}
+                                {cls.gainPct.toFixed(1)}%)
+                              </p>
+                            </div>
+                            <HiOutlineChevronRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </CardRoot>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -316,7 +400,8 @@ export function WealthInsightsPageView({
                           signed: true,
                           masked: privacyMode,
                         })}{" "}
-                        (+{h.gainPct.toFixed(1)}%)
+                        ({h.gainPct >= 0 ? "+" : ""}
+                        {h.gainPct.toFixed(1)}%)
                       </span>
                     </li>
                   ))}
@@ -326,170 +411,235 @@ export function WealthInsightsPageView({
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <CardRoot className="p-4">
-                <p className="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)]">
-                  Current Net Worth
-                </p>
-                <p className="mt-1 font-display text-2xl tabular-nums text-[var(--foreground)]">
-                  {formatMoney(data.currentNetWorth, {
-                    currency,
-                    mode: numberMode,
-                    masked: privacyMode,
-                  })}
-                </p>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <CardRoot className="lg:col-span-8">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>Net Worth History</CardTitle>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      Values in {currency}
+                    </p>
+                  </div>
+
+                  <div className="inline-flex rounded-xl bg-[var(--secondary)] p-1 text-xs">
+                    {(
+                      [
+                        { id: "netWorth", label: "Net Worth" },
+                        { id: "totalAssets", label: "Assets" },
+                        { id: "totalLiabilities", label: "Liabilities" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMetric(m.id)}
+                        className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                          metric === m.id
+                            ? "bg-[var(--card)] text-[var(--foreground)] shadow-xs"
+                            : "text-[var(--muted-foreground)]"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {data.snapshots.length === 0 ? (
+                  <div className="mt-4 flex h-60 items-center justify-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] px-4 text-center text-xs text-[var(--muted-foreground)]">
+                    No snapshots recorded yet. Click &ldquo;Take New Snapshot&rdquo; to establish your baseline.
+                  </div>
+                ) : (
+                  <SnapshotHistoryChart
+                    snapshots={data.snapshots}
+                    metric={metric}
+                    currency={currency}
+                    numberMode={numberMode}
+                    privacyMode={privacyMode}
+                  />
+                )}
               </CardRoot>
-              <CardRoot className="p-4">
-                <p className="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)]">
-                  Total Assets
-                </p>
-                <p className="mt-1 font-display text-2xl tabular-nums text-[var(--primary)]">
-                  {formatMoney(data.currentTotalAssets, {
-                    currency,
-                    mode: numberMode,
-                    masked: privacyMode,
-                  })}
-                </p>
-              </CardRoot>
-              <CardRoot className="p-4">
-                <p className="text-[11px] uppercase tracking-wider text-[var(--muted-foreground)]">
-                  Total Liabilities
-                </p>
-                <p className="mt-1 font-display text-2xl tabular-nums text-[var(--destructive)]">
-                  {formatMoney(data.currentTotalLiabilities, {
-                    currency,
-                    mode: numberMode,
-                    masked: privacyMode,
-                  })}
-                </p>
-              </CardRoot>
+
+              {/* Right 3 stacked KPI cards */}
+              <div className="space-y-4 lg:col-span-4">
+                <CardRoot className="p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Growth
+                  </p>
+                  {data.snapshots.length < 2 ? (
+                    <>
+                      <p className="mt-1.5 font-display text-2xl text-[var(--foreground)]">—</p>
+                      <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                        Need more snapshots
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p
+                        className={`mt-1.5 font-display text-2xl tabular-nums ${
+                          data.snapshotStats.growth >= 0
+                            ? "text-[var(--primary)]"
+                            : "text-[var(--destructive)]"
+                        }`}
+                      >
+                        {formatMoney(data.snapshotStats.growth, {
+                          currency,
+                          mode: numberMode,
+                          signed: true,
+                          masked: privacyMode,
+                        })}
+                      </p>
+                      <p className="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
+                        {data.snapshotStats.growthPct >= 0 ? "+" : ""}
+                        {data.snapshotStats.growthPct.toFixed(1)}% overall
+                      </p>
+                    </>
+                  )}
+                </CardRoot>
+
+                <CardRoot className="p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Best Month
+                  </p>
+                  {data.snapshots.length < 2 || !data.snapshotStats.bestMonthLabel ? (
+                    <>
+                      <p className="mt-1.5 font-display text-2xl text-[var(--foreground)]">—</p>
+                      <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                        Need more snapshots
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-1.5 font-display text-2xl text-[var(--foreground)]">
+                        {data.snapshotStats.bestMonthLabel}
+                      </p>
+                      <p className="mt-0.5 text-xs tabular-nums text-[var(--primary)]">
+                        {formatMoney(data.snapshotStats.bestMonthGain, {
+                          currency,
+                          mode: numberMode,
+                          signed: true,
+                          masked: privacyMode,
+                        })}
+                      </p>
+                    </>
+                  )}
+                </CardRoot>
+
+                <CardRoot className="p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Avg / Snapshot
+                  </p>
+                  {data.snapshots.length < 2 ? (
+                    <>
+                      <p className="mt-1.5 font-display text-2xl text-[var(--foreground)]">—</p>
+                      <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                        Need more snapshots
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-1.5 font-display text-2xl tabular-nums text-[var(--foreground)]">
+                        {formatMoney(data.snapshotStats.avgChangePerSnapshot, {
+                          currency,
+                          mode: numberMode,
+                          signed: true,
+                          masked: privacyMode,
+                        })}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                        Per recorded checkpoint
+                      </p>
+                    </>
+                  )}
+                </CardRoot>
+              </div>
             </div>
 
             <CardRoot>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>Net Worth History</CardTitle>
-                  <p className="text-xs text-[var(--muted-foreground)]">
-                    Growth{" "}
-                    <span className="tabular-nums font-medium text-[var(--primary)]">
-                      {formatMoney(data.snapshotStats.growth, {
-                        currency,
-                        mode: numberMode,
-                        signed: true,
-                        masked: privacyMode,
-                      })}{" "}
-                      (+{data.snapshotStats.growthPct.toFixed(1)}%)
-                    </span>
-                    {data.snapshotStats.bestMonthLabel
-                      ? ` · Best month: ${data.snapshotStats.bestMonthLabel}`
-                      : ""}
-                  </p>
-                </div>
-
-                <div className="inline-flex rounded-[var(--radius)] bg-[var(--secondary)] p-1 text-xs">
-                  {(
-                    [
-                      { id: "netWorth", label: "Net Worth" },
-                      { id: "totalAssets", label: "Assets" },
-                      { id: "totalLiabilities", label: "Liabilities" },
-                    ] as const
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMetric(m.id)}
-                      className={`rounded-[calc(var(--radius)-2px)] px-2.5 py-1 font-medium ${
-                        metric === m.id
-                          ? "bg-[var(--card)] text-[var(--foreground)] shadow-xs"
-                          : "text-[var(--muted-foreground)]"
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <SnapshotHistoryChart
-                snapshots={data.snapshots}
-                metric={metric}
-                currency={currency}
-                numberMode={numberMode}
-                privacyMode={privacyMode}
-              />
-            </CardRoot>
-
-            <CardRoot>
               <CardTitle>Snapshot History</CardTitle>
-              <ul className="mt-3 divide-y divide-[var(--border)]">
-                {[...data.snapshots].reverse().map((snap) => {
-                  const posDelta = (snap.delta ?? 0) >= 0;
-                  return (
-                    <li
-                      key={snap.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-medium tabular-nums text-[var(--foreground)]">
-                          {formatShortDate(snap.date)}
-                        </span>
-                        {snap.label ? (
-                          <span className="rounded bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-foreground)]">
-                            {snap.label}
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                Recorded net worth checkpoints
+              </p>
+              {data.snapshots.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[var(--muted-foreground)]">
+                  No snapshots captured yet.
+                </p>
+              ) : (
+                <ul className="mt-3 divide-y divide-[var(--border)]">
+                  {[...data.snapshots].reverse().map((snap, idx, arr) => {
+                    const posDelta = (snap.delta ?? 0) >= 0;
+                    const isBaseline = idx === arr.length - 1;
+                    return (
+                      <li
+                        key={snap.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-2.5 w-2.5 rounded-full bg-[var(--primary)]" />
+                          <span className="font-medium tabular-nums text-[var(--foreground)]">
+                            {formatShortDate(snap.date)}
                           </span>
-                        ) : null}
-                      </div>
-
-                      <div className="flex items-center gap-4">
-                        <div className="text-right tabular-nums">
-                          <span className="font-semibold text-[var(--foreground)]">
-                            {formatMoney(snap.netWorth, {
-                              currency,
-                              mode: numberMode,
-                              masked: privacyMode,
-                            })}
-                          </span>
-                          {snap.deltaPct !== null ? (
-                            <span
-                              className={`ml-2 text-xs font-medium ${
-                                posDelta
-                                  ? "text-[var(--primary)]"
-                                  : "text-[var(--destructive)]"
-                              }`}
-                            >
-                              {posDelta ? "▲" : "▼"}{" "}
-                              {Math.abs(snap.deltaPct).toFixed(1)}%
+                          {snap.label ? (
+                            <span className="chip-pill text-[var(--accent-foreground)]">
+                              {snap.label}
                             </span>
                           ) : null}
                         </div>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label={`Edit snapshot ${snap.date}`}
-                            onClick={() => {
-                              setEditing(snap);
-                              setModalMode("edit");
-                              setModalOpen(true);
-                            }}
-                            className="rounded p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Delete snapshot ${snap.date}`}
-                            onClick={() => handleDeleteSnapshot(snap)}
-                            className="rounded p-1.5 text-[var(--muted-foreground)] hover:text-[var(--destructive)]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                        <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-3 text-right tabular-nums">
+                            <span className="font-semibold text-[var(--foreground)]">
+                              {formatMoney(snap.netWorth, {
+                                currency,
+                                mode: numberMode,
+                                masked: privacyMode,
+                              })}
+                            </span>
+                            {isBaseline ? (
+                              <span className="rounded bg-[var(--secondary)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted-foreground)]">
+                                baseline
+                              </span>
+                            ) : snap.deltaPct !== null ? (
+                              <span
+                                className={`text-xs font-medium ${
+                                  posDelta
+                                    ? "text-[var(--primary)]"
+                                    : "text-[var(--destructive)]"
+                                }`}
+                              >
+                                {posDelta ? "▲" : "▼"} {Math.abs(snap.deltaPct).toFixed(1)}%
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Edit snapshot ${snap.date}`}
+                              onClick={() => {
+                                setEditing(snap);
+                                setModalMode("edit");
+                                setModalOpen(true);
+                              }}
+                              className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+                            >
+                              <HiOutlinePencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete snapshot ${snap.date}`}
+                              onClick={() => handleDeleteSnapshot(snap)}
+                              className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:text-[var(--destructive)]"
+                            >
+                              <HiOutlineTrash className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </CardRoot>
           </div>
         )}

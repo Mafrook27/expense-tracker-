@@ -1,52 +1,68 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f6f3;
-  --foreground: #1a1916;
-  --card: #ffffff;
-  --card-foreground: #1a1916;
-  --popover: #ffffff;
-  --primary: #2c6e49;
+  --background: #f4f1ea;
+  --foreground: #1c1a17;
+  --card: #fdfcfa;
+  --card-foreground: #1c1a17;
+  --popover: #fdfcfa;
+  --primary: #246141;
   --primary-foreground: #ffffff;
-  --secondary: #f0eee9;
-  --muted: #f0eee9;
-  --muted-foreground: #6b675e;
-  --accent: #e8f2ec;
-  --accent-foreground: #2c6e49;
+  --terracotta: #c2593f;
+  --terracotta-soft: #f7ebe7;
+  --secondary: #ebe6dc;
+  --muted: #ebe6dc;
+  --muted-foreground: #666157;
+  --accent: #e5efe9;
+  --accent-foreground: #246141;
   --destructive: #c0392b;
-  --border: #e2ded6;
-  --input: #e2ded6;
-  --ring: #2c6e49;
+  --border: #e5e0d6;
+  --input: #e5e0d6;
+  --ring: #246141;
   --chart-1: #1e4d8c;
-  --chart-2: #2c6e49;
-  --chart-3: #b7791f;
-  --chart-4: #7b3f7a;
+  --chart-2: #246141;
+  --chart-3: #c2593f;
+  --chart-4: #b7791f;
   --chart-5: #5b4a8a;
-  --radius: 0.375rem;
+  --glass-bg: rgba(253, 252, 250, 0.8);
+  --glass-border: rgba(229, 224, 214, 0.85);
+  --clay-shadow: 0 2px 6px -1px rgba(28, 26, 23, 0.05), 0 8px 20px -6px rgba(28, 26, 23, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --clay-shadow-hover: 0 4px 10px -2px rgba(28, 26, 23, 0.07), 0 12px 24px -8px rgba(28, 26, 23, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shimmer-base: #eae5db;
+  --shimmer-highlight: #f5f2eb;
+  --radius: 0.5rem;
 }
 
 .dark {
-  --background: #111110;
-  --foreground: #f0ede6;
-  --card: #1c1b19;
-  --card-foreground: #f0ede6;
-  --popover: #1c1b19;
-  --primary: #4a9e6e;
-  --primary-foreground: #111110;
-  --secondary: #252420;
-  --muted: #252420;
-  --muted-foreground: #a39e93;
-  --accent: #1a2e22;
-  --accent-foreground: #4a9e6e;
+  --background: #121110;
+  --foreground: #f2efe9;
+  --card: #1c1b18;
+  --card-foreground: #f2efe9;
+  --popover: #1c1b18;
+  --primary: #4ca373;
+  --primary-foreground: #121110;
+  --terracotta: #e07a5f;
+  --terracotta-soft: rgba(224, 122, 95, 0.14);
+  --secondary: #262420;
+  --muted: #262420;
+  --muted-foreground: #a59f94;
+  --accent: #1a2d22;
+  --accent-foreground: #4ca373;
   --destructive: #e05c50;
-  --border: #2e2c27;
-  --input: #2e2c27;
-  --ring: #4a9e6e;
-  --chart-1: #4a7ec4;
-  --chart-2: #4a9e6e;
-  --chart-3: #d4a030;
-  --chart-4: #a05e9f;
-  --chart-5: #7b6aaa;
+  --border: #2e2b25;
+  --input: #2e2b25;
+  --ring: #4ca373;
+  --chart-1: #5a8fd6;
+  --chart-2: #4ca373;
+  --chart-3: #e07a5f;
+  --chart-4: #d4a030;
+  --chart-5: #8a78ba;
+  --glass-bg: rgba(28, 27, 24, 0.8);
+  --glass-border: rgba(46, 43, 37, 0.9);
+  --clay-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.35), 0 8px 20px -6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --clay-shadow-hover: 0 4px 12px -2px rgba(0, 0, 0, 0.45), 0 12px 24px -8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shimmer-base: #23211d;
+  --shimmer-highlight: #2e2b25;
 }
 
 @layer base {
@@ -78,4 +94,70 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.surface-clay {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--clay-shadow);
+}
+
+.surface-clay-interactive {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--clay-shadow);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+}
+
+.surface-clay-interactive:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--clay-shadow-hover);
+}
+
+.surface-glass {
+  background-color: var(--glass-bg);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.chip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--secondary);
+  padding: 0.1875rem 0.625rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+@keyframes outlay-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--shimmer-base) 25%,
+    var(--shimmer-highlight) 50%,
+    var(--shimmer-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: outlay-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-clay-interactive,
+  .skeleton-shimmer {
+    animation: none;
+    transition: none;
+  }
 }

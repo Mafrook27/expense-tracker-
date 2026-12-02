@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  Area,
-  AreaChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useMemo } from "react";
+import type { EChartsCoreOption } from "echarts/core";
 import type { SupportedCurrency } from "@/shared/config/brand";
 import {
   convertFromInr,
@@ -15,6 +9,8 @@ import {
   formatMonthLabel,
   type NumberFormatMode,
 } from "@/shared/lib/format";
+import { usePreferences } from "@/shared/providers/preferences-provider";
+import { EChartsBox } from "@/shared/ui/echarts-box";
 import type { SnapshotItem } from "@/features/snapshots/types";
 
 export type SnapshotChartMetric = "netWorth" | "totalAssets" | "totalLiabilities";
@@ -32,68 +28,132 @@ export default function SnapshotHistoryChart({
   numberMode: NumberFormatMode;
   privacyMode: boolean;
 }) {
-  const color =
-    metric === "totalLiabilities"
-      ? "var(--destructive)"
-      : metric === "totalAssets"
-        ? "var(--chart-1)"
-        : "var(--primary)";
+  const {
+    state: { theme },
+  } = usePreferences();
 
-  const data = snapshots.map((s) => ({
-    label: formatMonthLabel(s.date),
-    inrValue: s[metric],
-    value: Math.round(convertFromInr(s[metric], currency)),
-  }));
+  const option = useMemo<EChartsCoreOption>(() => {
+    const isDark = theme === "dark";
+    const lineColor =
+      metric === "totalLiabilities"
+        ? isDark
+          ? "#e05c50"
+          : "#c0392b"
+        : metric === "totalAssets"
+          ? isDark
+            ? "#5a8fd6"
+            : "#1e4d8c"
+          : isDark
+            ? "#4ca373"
+            : "#246141";
 
-  const metricLabel =
-    metric === "totalAssets"
-      ? "Assets"
-      : metric === "totalLiabilities"
-        ? "Liabilities"
-        : "Net Worth";
+    const fillStart =
+      metric === "totalLiabilities"
+        ? "rgba(192, 57, 43, 0.22)"
+        : metric === "totalAssets"
+          ? "rgba(30, 77, 140, 0.22)"
+          : "rgba(36, 97, 65, 0.20)";
+
+    const gridColor = isDark ? "#2e2b25" : "#e5e0d6";
+    const axisLabelColor = isDark ? "#a59f94" : "#666157";
+    const cardBg = isDark ? "#1c1b18" : "#fdfcfa";
+    const textColor = isDark ? "#f2efe9" : "#1c1a17";
+
+    const metricLabel =
+      metric === "totalAssets"
+        ? "Assets"
+        : metric === "totalLiabilities"
+          ? "Liabilities"
+          : "Net Worth";
+
+    return {
+      animationDuration: 420,
+      grid: { top: 18, right: 16, bottom: 30, left: 64 },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: cardBg,
+        borderColor: gridColor,
+        borderWidth: 1,
+        textStyle: { color: textColor, fontSize: 12 },
+        axisPointer: {
+          type: "line",
+          lineStyle: { color: lineColor, width: 1, type: "dashed" },
+        },
+        formatter: (params: unknown) => {
+          const arr = Array.isArray(params) ? params : [params];
+          const first = arr[0] as { dataIndex?: number } | undefined;
+          const snap =
+            first?.dataIndex !== undefined ? snapshots[first.dataIndex] : undefined;
+          if (!snap) return "";
+          const formatted = formatMoney(snap[metric], {
+            currency,
+            mode: numberMode,
+            masked: privacyMode,
+          });
+          return `<div style="font-weight:600;margin-bottom:2px">${formatMonthLabel(snap.date)}</div><div>${metricLabel}: <strong>${formatted}</strong></div>`;
+        },
+      },
+      xAxis: {
+        type: "category",
+        boundaryGap: snapshots.length === 1,
+        data: snapshots.map((s) => formatMonthLabel(s.date)),
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: axisLabelColor, fontSize: 11, margin: 12 },
+      },
+      yAxis: {
+        type: "value",
+        scale: true,
+        splitNumber: 4,
+        splitLine: { lineStyle: { color: gridColor, type: "dashed" } },
+        axisLabel: {
+          color: axisLabelColor,
+          fontSize: 11,
+          formatter: (val: number) =>
+            privacyMode
+              ? "•••"
+              : formatMoney(val, { currency, mode: "compact", masked: false }),
+        },
+      },
+      series: [
+        {
+          name: metricLabel,
+          type: "line",
+          smooth: 0.35,
+          showSymbol: snapshots.length <= 3,
+          symbol: "circle",
+          symbolSize: snapshots.length === 1 ? 10 : 7,
+          itemStyle: {
+            color: cardBg,
+            borderColor: lineColor,
+            borderWidth: 2.5,
+          },
+          lineStyle: { color: lineColor, width: 2.5 },
+          areaStyle:
+            snapshots.length > 1
+              ? {
+                  color: {
+                    type: "linear",
+                    x: 0,
+                    y: 0,
+                    x2: 0,
+                    y2: 1,
+                    colorStops: [
+                      { offset: 0, color: fillStart },
+                      { offset: 1, color: "rgba(36, 97, 65, 0.01)" },
+                    ],
+                  },
+                }
+              : undefined,
+          data: snapshots.map((s) => Math.round(convertFromInr(s[metric], currency))),
+        },
+      ],
+    };
+  }, [snapshots, metric, currency, numberMode, privacyMode, theme]);
 
   return (
-    <div className="mt-4 h-56 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="outlaySnapGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={color} stopOpacity={0.22} />
-              <stop offset="95%" stopColor={color} stopOpacity={0.01} />
-            </linearGradient>
-          </defs>
-          <XAxis
-            dataKey="label"
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis hide domain={["dataMin - 200000", "dataMax + 150000"]} />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "var(--card)",
-              border: "1px solid var(--border)",
-              borderRadius: "6px",
-              fontSize: "12px",
-            }}
-            formatter={(_v, _name, item) => [
-              formatMoney(item.payload.inrValue, {
-                currency,
-                mode: numberMode,
-                masked: privacyMode,
-              }),
-              metricLabel,
-            ]}
-          />
-          <Area
-            type="monotone"
-            dataKey="value"
-            stroke={color}
-            strokeWidth={2}
-            fill="url(#outlaySnapGrad)"
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+    <div className="mt-4 h-60 w-full">
+      <EChartsBox option={option} />
     </div>
   );
 }

@@ -140,6 +140,20 @@ async function bootstrapSchemaAndSeed() {
       dependents INTEGER NOT NULL DEFAULT 2,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS allocation_targets (
+      category TEXT PRIMARY KEY NOT NULL,
+      target_pct REAL NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sip_plans (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'EQUITY',
+      allocation_pct REAL NOT NULL DEFAULT 0,
+      monthly_amount REAL NOT NULL DEFAULT 0,
+      monthly_budget REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
   `);
 
   await ensureColumns("accounts", [
@@ -170,6 +184,17 @@ async function bootstrapSchemaAndSeed() {
     {
       name: "tags",
       alterSql: "ALTER TABLE assets ADD COLUMN tags TEXT NOT NULL DEFAULT ''",
+    },
+    {
+      name: "account_id",
+      alterSql: "ALTER TABLE assets ADD COLUMN account_id TEXT",
+    },
+  ]);
+
+  await ensureColumns("transactions", [
+    {
+      name: "tags",
+      alterSql: "ALTER TABLE transactions ADD COLUMN tags TEXT NOT NULL DEFAULT ''",
     },
   ]);
 

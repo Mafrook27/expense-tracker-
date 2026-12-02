@@ -33,19 +33,24 @@ export function CashFlowCard({
   numberMode,
   privacyMode,
 }: CashFlowCardProps) {
+  const totalVol = cashFlow.inflow + cashFlow.outflow + cashFlow.invested;
+  const inPct = totalVol > 0 ? Math.round((cashFlow.inflow / totalVol) * 100) : 0;
+  const outPct = totalVol > 0 ? Math.round((cashFlow.outflow / totalVol) * 100) : 0;
+  const invPct = totalVol > 0 ? Math.max(0, 100 - inPct - outPct) : 0;
+
   return (
     <CardRoot>
       <div className="flex items-center justify-between">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
           This Month
         </p>
-        <span className="rounded bg-[var(--secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)]">
+        <span className="chip-pill tabular-nums text-[var(--terracotta)]">
           {formatMonthPill(currentMonth)}
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-4">
-        <div>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/75 p-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
             In
           </p>
@@ -58,7 +63,7 @@ export function CashFlowCard({
           </p>
         </div>
 
-        <div>
+        <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/75 p-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
             Out
           </p>
@@ -80,7 +85,7 @@ export function CashFlowCard({
           </p>
         </div>
 
-        <div>
+        <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/75 p-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
             Saved
           </p>
@@ -91,11 +96,19 @@ export function CashFlowCard({
               masked: privacyMode,
             })}
           </p>
-          <p className="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
+          <span className="mt-1 inline-block rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--accent-foreground)]">
             {cashFlow.savingsRatePct.toFixed(0)}% rate
-          </p>
+          </span>
         </div>
       </div>
+
+      {totalVol > 0 ? (
+        <div className="mt-3.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
+          <div style={{ width: `${inPct}%` }} className="bg-[var(--primary)]" />
+          <div style={{ width: `${outPct}%` }} className="bg-[var(--terracotta)]" />
+          <div style={{ width: `${invPct}%` }} className="bg-[var(--chart-1)]" />
+        </div>
+      ) : null}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs font-medium">
         <Link

@@ -7,21 +7,34 @@ export const CATEGORY_META: Record<
   string,
   { label: string; color: string; types: TransactionType[] }
 > = {
-  GROCERIES: { label: "Groceries", color: "#2C6E49", types: ["EXPENSE"] },
-  FOOD: { label: "Food & Dining", color: "#B7791F", types: ["EXPENSE"] },
-  SHOPPING: { label: "Shopping", color: "#1E4D8C", types: ["EXPENSE"] },
-  TRANSPORT: { label: "Transport", color: "#5B4A8A", types: ["EXPENSE"] },
-  UTILITIES: { label: "Utilities", color: "#7B3F7A", types: ["EXPENSE"] },
-  ENTERTAINMENT: { label: "Entertainment", color: "#A05E9F", types: ["EXPENSE"] },
-  HEALTHCARE: { label: "Healthcare", color: "#2A7B88", types: ["EXPENSE"] },
-  EDUCATION: { label: "Education", color: "#4A7EC4", types: ["EXPENSE"] },
-  RENTAL: { label: "Rent & Housing", color: "#8C5A3C", types: ["EXPENSE", "INCOME"] },
-  SALARY: { label: "Salary", color: "#2C6E49", types: ["INCOME"] },
+  RENTAL: { label: "Housing & Rent", color: "#7C3AED", types: ["EXPENSE", "INCOME"] },
+  FOOD: { label: "Food & Dining", color: "#D97706", types: ["EXPENSE"] },
+  GROCERIES: { label: "Groceries", color: "#16A34A", types: ["EXPENSE"] },
+  TRANSPORT: { label: "Transport", color: "#2563EB", types: ["EXPENSE"] },
+  HEALTHCARE: { label: "Healthcare", color: "#DC2626", types: ["EXPENSE"] },
+  EDUCATION: { label: "Education", color: "#0284C7", types: ["EXPENSE"] },
+  INSURANCE: { label: "Insurance", color: "#059669", types: ["EXPENSE"] },
+  EMI_LOANS: { label: "EMI & Loans", color: "#EA580C", types: ["EXPENSE"] },
+  LOAN_INTEREST: { label: "Loan Interest", color: "#C2593F", types: ["EXPENSE"] },
+  ENTERTAINMENT: { label: "Entertainment", color: "#DB2777", types: ["EXPENSE"] },
+  UTILITIES: { label: "Utilities", color: "#0D9488", types: ["EXPENSE"] },
+  SHOPPING: { label: "Shopping", color: "#6D28D9", types: ["EXPENSE"] },
+  INVESTMENT: { label: "Investment", color: "#246141", types: ["INVESTMENT", "EXPENSE"] },
+  TRAVEL: { label: "Travel & Vacations", color: "#0369A1", types: ["EXPENSE"] },
+  SUBSCRIPTIONS: { label: "Subscriptions", color: "#8B5CF6", types: ["EXPENSE"] },
+  PERSONAL_CARE: { label: "Personal Care", color: "#E11D48", types: ["EXPENSE"] },
+  TRANSFERS: { label: "Transfers & Remittance", color: "#475569", types: ["EXPENSE", "TRANSFER"] },
+  CREDIT_CARD_PAYMENT: { label: "Credit Card Payment", color: "#B91C1C", types: ["TRANSFER", "EXPENSE"] },
+  TAXES: { label: "Taxes", color: "#57534E", types: ["EXPENSE"] },
+  CASH_WITHDRAWAL: { label: "Cash Withdrawal", color: "#65A30D", types: ["TRANSFER", "EXPENSE"] },
+  CHILDCARE: { label: "Childcare", color: "#F59E0B", types: ["EXPENSE"] },
+  SALARY: { label: "Salary", color: "#246141", types: ["INCOME"] },
   DIVIDEND: { label: "Dividend", color: "#1E4D8C", types: ["INCOME"] },
-  INVESTMENT: { label: "Investment", color: "#1E4D8C", types: ["INVESTMENT"] },
-  CREDIT_CARD_PAYMENT: { label: "Card Payment", color: "#62748E", types: ["TRANSFER"] },
-  CASH_WITHDRAWAL: { label: "Cash Withdrawal", color: "#62748E", types: ["TRANSFER"] },
-  OTHER: { label: "Other", color: "#71717B", types: ["EXPENSE", "INCOME", "INVESTMENT", "TRANSFER"] },
+  OTHER: {
+    label: "Other",
+    color: "#71717B",
+    types: ["EXPENSE", "INCOME", "INVESTMENT", "TRANSFER"],
+  },
 };
 
 export const ASSET_CATEGORY_LABELS: Record<string, string> = {
@@ -31,6 +44,7 @@ export const ASSET_CATEGORY_LABELS: Record<string, string> = {
   CASH_SAVINGS: "Cash & Savings",
   COMMODITIES: "Commodities",
   CRYPTO: "Crypto",
+  ALTERNATIVES: "Alternatives",
   OTHER: "Other",
 };
 
@@ -40,7 +54,10 @@ export const LIABILITY_TYPE_LABELS: Record<string, string> = {
   PERSONAL_LOAN: "Personal Loan",
   EDUCATION_LOAN: "Education Loan",
   CREDIT_CARD: "Credit Card",
-  OTHER: "Other Liability",
+  GOLD_LOAN: "Gold Loan",
+  BUSINESS_LOAN: "Business Loan",
+  FRIENDS_FAMILY: "Friends / Family",
+  OTHER: "Other",
 };
 
 export const ACCOUNT_GROUP_LABELS: Record<string, string> = {

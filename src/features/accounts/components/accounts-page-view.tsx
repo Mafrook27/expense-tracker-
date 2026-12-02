@@ -222,9 +222,12 @@ export function AccountsPageView({
                               />
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <h2 className="text-sm font-semibold text-[var(--foreground)]">
+                                  <Link
+                                    href={`/accounts/${acc.id}`}
+                                    className="text-sm font-semibold text-[var(--foreground)] hover:text-[var(--primary)] hover:underline"
+                                  >
                                     {acc.name}
-                                  </h2>
+                                  </Link>
                                   {acc.isDefault ? (
                                     <span className="inline-flex items-center gap-0.5 rounded bg-blue-500/12 px-1.5 py-0.5 text-[10px] font-medium text-[#2563EB]">
                                       <Star className="h-2.5 w-2.5 fill-current" />
@@ -260,7 +263,14 @@ export function AccountsPageView({
                               </button>
 
                               {menuOpenId === acc.id ? (
-                                <div className="absolute right-0 z-20 mt-1 w-36 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--popover)] py-1 text-xs shadow-lg">
+                                <div className="absolute right-0 z-20 mt-1 w-40 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--popover)] py-1 text-xs shadow-lg">
+                                  <Link
+                                    href={`/accounts/${acc.id}`}
+                                    onClick={() => setMenuOpenId(null)}
+                                    className="block px-3 py-1.5 font-medium text-[var(--primary)] hover:bg-[var(--secondary)]"
+                                  >
+                                    Open Account
+                                  </Link>
                                   <Link
                                     href={`/transactions?accountId=${acc.id}`}
                                     onClick={() => setMenuOpenId(null)}

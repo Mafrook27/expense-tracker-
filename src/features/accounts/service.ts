@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { assets } from "@/shared/db/tables/assets";
@@ -9,6 +9,7 @@ import {
   type UpdateAccountInput,
 } from "./schemas";
 import type {
+  AccountDetailPayload,
   AccountGroupType,
   AccountItem,
   AccountType,
@@ -184,4 +185,74 @@ export async function deleteAccount(id: string) {
   }
   await db.delete(accounts).where(eq(accounts.id, id));
   return { deletedId: id };
+}
+
+export async function getAccountDetail(
+  id: string
+): Promise<AccountDetailPayload | null> {
+  await ensureDbReady();
+
+  const [row] = await db.select().from(accounts).where(eq(accounts.id, id)).limit(1);
+  if (!row) return null;
+
+  const groupType = (row.groupType ||
+    inferGroupType(row.type as AccountType)) as AccountGroupType;
+
+  const [txRows, assetRows] = await Promise.all([
+    db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.accountId, id))
+      .orderBy(desc(transactions.date), desc(transactions.createdAt)),
+    db.select().from(assets),
+  ]);
+
+  const matchedHoldings =
+    groupType === "BROKER"
+      ? assetRows.filter(
+          (h) =>
+            h.accountId === id ||
+            (h.institution ?? "").toLowerCase().includes(row.institution.toLowerCase()) ||
+            (h.institution ?? "").toLowerCase().includes(row.name.toLowerCase())
+        )
+      : [];
+
+  const holdingsValue = matchedHoldings.reduce((s, h) => s + h.currentValue, 0);
+
+  return {
+    account: {
+      id: row.id,
+      name: row.name,
+      type: row.type as AccountType,
+      groupType,
+      institution: row.institution,
+      accountMask: row.accountMask,
+      isDefault: row.isDefault,
+      isEmergency: row.isEmergency,
+      accentColor: row.accentColor || "#2563EB",
+      balance: row.balance,
+      currency: row.currency,
+      createdAt: row.createdAt,
+      transactionCount: txRows.length,
+      holdingsCount: matchedHoldings.length,
+      holdingsValue,
+    },
+    transactions: txRows.map((t) => ({
+      id: t.id,
+      type: t.type,
+      category: t.category,
+      description: t.description,
+      amount: t.amount,
+      date: t.date,
+      notes: t.notes,
+    })),
+    holdings: matchedHoldings.map((h) => ({
+      id: h.id,
+      name: h.name,
+      category: h.category,
+      subType: h.subType,
+      investedAmount: h.investedAmount,
+      currentValue: h.currentValue,
+    })),
+  };
 }

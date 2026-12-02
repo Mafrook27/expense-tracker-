@@ -140,6 +140,7 @@ export async function createTransaction(data: CreateTransactionInput) {
       currency: data.currency,
       date: data.date,
       isRecurring: data.isRecurring,
+      tags: data.tags ?? "",
       notes: data.notes ?? null,
       createdAt: nowIso,
     });

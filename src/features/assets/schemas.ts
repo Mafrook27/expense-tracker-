@@ -7,6 +7,7 @@ export const assetCategorySchema = z.enum([
   "COMMODITIES",
   "CASH_SAVINGS",
   "CRYPTO",
+  "ALTERNATIVES",
   "OTHER",
 ]);
 

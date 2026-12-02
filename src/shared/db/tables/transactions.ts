@@ -13,6 +13,7 @@ export const transactions = sqliteTable("transactions", {
   currency: text("currency").notNull().default("INR"),
   date: text("date").notNull(), // ISO YYYY-MM-DD
   isRecurring: integer("is_recurring", { mode: "boolean" }).notNull().default(false),
+  tags: text("tags").notNull().default(""),
   notes: text("notes"),
   createdAt: text("created_at").notNull(),
 });

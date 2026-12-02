@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { HiChevronDown, HiChevronRight } from "react-icons/hi2";
 import type { SupportedCurrency } from "@/shared/config/brand";
 import { formatMoney, type NumberFormatMode } from "@/shared/lib/format";
 import { CardRoot } from "@/shared/ui/card";
@@ -42,26 +42,26 @@ export function BalanceSheetCard({
       >
         <div className="flex items-center gap-2">
           {expanded ? (
-            <ChevronDown className="h-4 w-4 text-[var(--muted-foreground)]" />
+            <HiChevronDown className="h-4 w-4 text-[var(--muted-foreground)]" />
           ) : (
-            <ChevronRight className="h-4 w-4 text-[var(--muted-foreground)]" />
+            <HiChevronRight className="h-4 w-4 text-[var(--muted-foreground)]" />
           )}
           <span className="font-editorial text-lg font-semibold text-[var(--foreground)]">
             Wealth
           </span>
         </div>
-        <span className="text-[11px] tabular-nums text-[var(--muted-foreground)]">
-          {assetsPct}% assets · {liabilitiesPct}% liabilities
+        <span className="chip-pill tabular-nums text-[var(--muted-foreground)]">
+          {assetsPct}% / {liabilitiesPct}%
         </span>
       </button>
 
       {expanded ? (
-        <div className="mt-3 space-y-4">
+        <div className="mt-3.5 space-y-4">
           <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
             <div style={{ width: `${assetsPct}%` }} className="bg-[var(--primary)]" />
             <div
               style={{ width: `${liabilitiesPct}%` }}
-              className="bg-[var(--destructive)]"
+              className="bg-[var(--terracotta)]"
             />
           </div>
 
@@ -78,29 +78,28 @@ export function BalanceSheetCard({
                 })}
               </span>
             </div>
-            <ul className="mt-1.5 space-y-1 text-xs text-[var(--muted-foreground)]">
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {assetBreakdown.map((a) => (
-                <li key={a.category}>
-                  <Link
-                    href={
-                      a.category === "CASH_SAVINGS"
-                        ? "/accounts"
-                        : `/assets?category=${a.category}`
-                    }
-                    className="flex justify-between rounded px-1 py-0.5 hover:bg-[var(--secondary)]"
-                  >
-                    <span>{a.label}</span>
-                    <span className="tabular-nums text-[var(--foreground)]">
-                      {formatMoney(a.amount, {
-                        currency,
-                        mode: numberMode,
-                        masked: privacyMode,
-                      })}
-                    </span>
-                  </Link>
-                </li>
+                <Link
+                  key={a.category}
+                  href={
+                    a.category === "CASH_SAVINGS"
+                      ? "/accounts"
+                      : `/assets?category=${a.category}`
+                  }
+                  className="chip-pill transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--accent)]"
+                >
+                  <span>{a.label}</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatMoney(a.amount, {
+                      currency,
+                      mode: numberMode,
+                      masked: privacyMode,
+                    })}
+                  </span>
+                </Link>
               ))}
-            </ul>
+            </div>
           </div>
 
           <div className="border-t border-[var(--border)] pt-3">
@@ -119,15 +118,20 @@ export function BalanceSheetCard({
                 })}
               </span>
             </div>
-            <ul className="mt-1.5 space-y-1 text-xs text-[var(--muted-foreground)]">
-              {liabilityBreakdown.map((l) => (
-                <li key={l.type}>
+            {liabilityBreakdown.length === 0 ? (
+              <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">
+                Zero debt recorded.
+              </p>
+            ) : (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {liabilityBreakdown.map((l) => (
                   <Link
+                    key={l.type}
                     href={l.type === "CREDIT_CARD" ? "/accounts" : "/liabilities"}
-                    className="flex justify-between rounded px-1 py-0.5 hover:bg-[var(--secondary)]"
+                    className="chip-pill transition-colors hover:border-[var(--terracotta)]/50"
                   >
                     <span>{l.label}</span>
-                    <span className="tabular-nums text-[var(--foreground)]">
+                    <span className="font-semibold tabular-nums text-[var(--destructive)]">
                       {formatMoney(l.amount, {
                         currency,
                         mode: numberMode,
@@ -135,20 +139,20 @@ export function BalanceSheetCard({
                       })}
                     </span>
                   </Link>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 text-xs font-medium">
-            <Link href="/accounts" className="text-[var(--primary)] hover:underline">
-              Accounts →
+            <Link href="/allocation" className="text-[var(--primary)] hover:underline">
+              Allocation →
             </Link>
             <Link href="/assets" className="text-[var(--primary)] hover:underline">
-              All assets →
+              Assets →
             </Link>
             <Link href="/liabilities" className="text-[var(--primary)] hover:underline">
-              All liabilities →
+              Liabilities →
             </Link>
           </div>
         </div>
