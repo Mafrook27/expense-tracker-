@@ -2,7 +2,10 @@ import { asc, desc } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { assets } from "@/shared/db/tables/assets";
+import { budgets } from "@/shared/db/tables/budgets";
+import { goals } from "@/shared/db/tables/goals";
 import { liabilities } from "@/shared/db/tables/liabilities";
+import { recurringRules } from "@/shared/db/tables/recurring-rules";
 import { snapshots } from "@/shared/db/tables/snapshots";
 import { transactions } from "@/shared/db/tables/transactions";
 import {
@@ -10,12 +13,34 @@ import {
   LIABILITY_TYPE_LABELS,
   type TransactionType,
 } from "@/shared/lib/format";
-import type { DashboardPayload } from "./types";
+import type {
+  DashboardGoalPreview,
+  DashboardInvestmentHolding,
+  DashboardPayload,
+  DashboardQuickFix,
+} from "./types";
+
+function monthsUntilTarget(targetYm: string): number {
+  const [y, m] = targetYm.split("-").map(Number);
+  if (!y || !m) return 12;
+  const now = new Date();
+  const diff = (y - now.getUTCFullYear()) * 12 + (m - (now.getUTCMonth() + 1));
+  return Math.max(1, diff);
+}
 
 export async function getDashboardSummary(): Promise<DashboardPayload> {
   await ensureDbReady();
 
-  const [accountRows, assetRows, liabilityRows, snapshotRows, txRows] = await Promise.all([
+  const [
+    accountRows,
+    assetRows,
+    liabilityRows,
+    snapshotRows,
+    txRows,
+    budgetRows,
+    recurringRows,
+    goalRows,
+  ] = await Promise.all([
     db.select().from(accounts),
     db.select().from(assets),
     db.select().from(liabilities),
@@ -24,6 +49,9 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
       .select()
       .from(transactions)
       .orderBy(desc(transactions.date), desc(transactions.createdAt)),
+    db.select().from(budgets),
+    db.select().from(recurringRules),
+    db.select().from(goals).orderBy(asc(goals.targetDate)),
   ]);
 
   const accountMap = new Map(accountRows.map((a) => [a.id, a]));
@@ -38,8 +66,15 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
 
   const assetsByCategoryMap = new Map<string, number>();
   let nonCashAssetsTotal = 0;
+  let investedTotal = 0;
+  let hasCashAssetRecord = false;
+
   for (const a of assetRows) {
     nonCashAssetsTotal += a.currentValue;
+    investedTotal += a.investedAmount;
+    if (a.category === "CASH_SAVINGS" && a.currentValue > 0) {
+      hasCashAssetRecord = true;
+    }
     assetsByCategoryMap.set(
       a.category,
       (assetsByCategoryMap.get(a.category) ?? 0) + a.currentValue
@@ -53,6 +88,28 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
   }
 
   const totalAssets = nonCashAssetsTotal + positiveCashTotal;
+  const investmentsGain = nonCashAssetsTotal - investedTotal;
+  const investmentsGainPct =
+    investedTotal > 0 ? (investmentsGain / investedTotal) * 100 : 0;
+
+  const holdings: DashboardInvestmentHolding[] = [...assetRows]
+    .sort((a, b) => b.currentValue - a.currentValue)
+    .map((a) => {
+      const gainPct =
+        a.investedAmount > 0
+          ? ((a.currentValue - a.investedAmount) / a.investedAmount) * 100
+          : 0;
+      return {
+        id: a.id,
+        name: a.name,
+        category: a.category,
+        categoryLabel: ASSET_CATEGORY_LABELS[a.category] ?? a.category,
+        subType: a.subType,
+        currentValue: a.currentValue,
+        investedAmount: a.investedAmount,
+        gainPct,
+      };
+    });
 
   const liabilitiesByTypeMap = new Map<string, number>();
   let totalLiabilities = 0;
@@ -97,6 +154,123 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
   const monthSaved = monthIn - monthOut;
   const savingsRatePct = monthIn > 0 ? (monthSaved / monthIn) * 100 : 0;
 
+  // Goals summary
+  const goalsPreview: DashboardGoalPreview[] = goalRows.map((r) => {
+    const progressPct =
+      r.targetAmount > 0 ? Math.min(100, (r.currentAmount / r.targetAmount) * 100) : 0;
+    const remainingAmount = Math.max(0, r.targetAmount - r.currentAmount);
+    const monthsRemaining = monthsUntilTarget(r.targetDate);
+    const requiredMonthly =
+      remainingAmount > 0 ? remainingAmount / monthsRemaining : 0;
+
+    let status: DashboardGoalPreview["status"] = "ON_TRACK";
+    if (r.currentAmount >= r.targetAmount) status = "ACHIEVED";
+    else if (r.monthlyContribution + 1 < requiredMonthly) status = "BEHIND";
+
+    return {
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      targetAmount: r.targetAmount,
+      currentAmount: r.currentAmount,
+      monthlyContribution: r.monthlyContribution,
+      targetDate: r.targetDate,
+      progressPct,
+      requiredMonthly,
+      status,
+    };
+  });
+
+  const goalsOffTrackCount = goalsPreview.filter((g) => g.status === "BEHIND").length;
+
+  // Dynamic Quick Fixes diagnostics
+  const quickFixes: DashboardQuickFix[] = [];
+
+  if (hasCashAssetRecord && positiveCashTotal > 0) {
+    quickFixes.push({
+      id: "cash-double-count",
+      severity: "warning",
+      title: "Cash & Savings counted twice",
+      description:
+        "You have a Cash & Savings asset alongside bank/cash accounts. Keep one to keep net worth accurate.",
+      href: "/assets?category=CASH_SAVINGS",
+      actionLabel: "Fix",
+    });
+  }
+
+  const overBudgetCount = budgetRows.filter((b) => {
+    const spent = expenseByCategoryMap.get(b.category) ?? 0;
+    return b.monthlyLimit > 0 && spent > b.monthlyLimit;
+  }).length;
+  if (overBudgetCount > 0) {
+    quickFixes.push({
+      id: "over-budget",
+      severity: "warning",
+      title: `Over budget in ${overBudgetCount} ${overBudgetCount === 1 ? "category" : "categories"}`,
+      description:
+        "Monthly spending exceeded your cap this month. Review or adjust limits.",
+      href: "/budget",
+      actionLabel: "Review",
+    });
+  }
+
+  const pendingRecurringCount = recurringRows.filter(
+    (r) => r.active && r.lastPostedMonth !== currentMonthPrefix
+  ).length;
+  if (pendingRecurringCount > 0) {
+    quickFixes.push({
+      id: "pending-recurring",
+      severity: "info",
+      title: `${pendingRecurringCount} recurring ${pendingRecurringCount === 1 ? "entry" : "entries"} pending`,
+      description: `Post scheduled monthly bills, income, or SIPs for ${currentMonthPrefix} in one click.`,
+      href: "/recurring",
+      actionLabel: "Post",
+    });
+  }
+
+  if (goalsOffTrackCount > 0) {
+    quickFixes.push({
+      id: "goals-off-track",
+      severity: "warning",
+      title: `${goalsOffTrackCount} ${goalsOffTrackCount === 1 ? "goal" : "goals"} pacing behind`,
+      description:
+        "Increase monthly contributions or adjust target dates to stay on schedule.",
+      href: "/goals",
+      actionLabel: "Fix",
+    });
+  }
+
+  if (budgetRows.length === 0 && monthOut > 0) {
+    quickFixes.push({
+      id: "no-budgets",
+      severity: "info",
+      title: "No monthly budgets set",
+      description:
+        "Add category spending caps to monitor cash flow automatically.",
+      href: "/budget",
+      actionLabel: "Set up",
+    });
+  }
+
+  const latestSnapshot = snapshotRows[snapshotRows.length - 1];
+  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  if (
+    (totalAssets > 0 || totalLiabilities > 0) &&
+    (!latestSnapshot || latestSnapshot.date < thirtyDaysAgoIso)
+  ) {
+    quickFixes.push({
+      id: "stale-snapshot",
+      severity: "info",
+      title: "Net worth snapshot is outdated",
+      description:
+        "Capture a fresh balance-sheet snapshot to keep your wealth history up to date.",
+      href: "/wealth-insights?tab=snapshots&new=1",
+      actionLabel: "Snapshot",
+    });
+  }
+
   return {
     netWorth,
     totalAssets,
@@ -104,6 +278,7 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
     netWorthDelta,
     netWorthDeltaPct,
     currentMonth: currentMonthPrefix,
+    hasBudgets: budgetRows.length > 0,
     cashFlow: {
       inflow: monthIn,
       outflow: monthOut,
@@ -164,5 +339,15 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
       liabilities: liabilityRows.length,
       transactions: txRows.length,
     },
+    quickFixes,
+    investments: {
+      investedTotal,
+      currentTotal: nonCashAssetsTotal,
+      gain: investmentsGain,
+      gainPct: investmentsGainPct,
+      holdings,
+    },
+    goals: goalsPreview,
+    goalsOffTrackCount,
   };
 }

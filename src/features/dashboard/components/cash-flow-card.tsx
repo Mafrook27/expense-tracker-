@@ -9,6 +9,7 @@ import type { DashboardPayload } from "@/features/dashboard/types";
 interface CashFlowCardProps {
   currentMonth: string;
   cashFlow: DashboardPayload["cashFlow"];
+  hasBudgets?: boolean;
   currency: SupportedCurrency;
   numberMode: NumberFormatMode;
   privacyMode: boolean;
@@ -29,6 +30,7 @@ function formatMonthPill(ym: string): string {
 export function CashFlowCard({
   currentMonth,
   cashFlow,
+  hasBudgets = true,
   currency,
   numberMode,
   privacyMode,
@@ -37,9 +39,10 @@ export function CashFlowCard({
   const inPct = totalVol > 0 ? Math.round((cashFlow.inflow / totalVol) * 100) : 0;
   const outPct = totalVol > 0 ? Math.round((cashFlow.outflow / totalVol) * 100) : 0;
   const invPct = totalVol > 0 ? Math.max(0, 100 - inPct - outPct) : 0;
+  const isOverspent = cashFlow.saved < 0;
 
   return (
-    <CardRoot>
+    <CardRoot className="rounded-2xl">
       <div className="flex items-center justify-between">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
           This Month
@@ -49,12 +52,12 @@ export function CashFlowCard({
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/75 p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+      <div className="mt-4 grid grid-cols-3 gap-3">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
             In
           </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--primary)]">
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--primary)]">
             {formatMoney(cashFlow.inflow, {
               currency,
               mode: numberMode,
@@ -63,71 +66,71 @@ export function CashFlowCard({
           </p>
         </div>
 
-        <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/75 p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
             Out
           </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--destructive)]">
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--destructive)]">
             {formatMoney(cashFlow.outflow, {
               currency,
               mode: numberMode,
               masked: privacyMode,
             })}
           </p>
-          <p className="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
-            +{" "}
-            {formatMoney(cashFlow.invested, {
-              currency,
-              mode: numberMode,
-              masked: privacyMode,
-            })}{" "}
-            invested
-          </p>
+          {cashFlow.invested > 0 ? (
+            <p className="mt-0.5 text-[11px] tabular-nums text-[var(--muted-foreground)]">
+              +{" "}
+              {formatMoney(cashFlow.invested, {
+                currency,
+                mode: numberMode,
+                masked: privacyMode,
+              })}{" "}
+              sip
+            </p>
+          ) : null}
         </div>
 
-        <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/75 p-3.5">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
-            Saved
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            {isOverspent ? "Overspent" : "Saved"}
           </p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--foreground)]">
-            {formatMoney(cashFlow.saved, {
+          <p
+            className={`mt-1 text-xl font-semibold tabular-nums ${
+              isOverspent ? "text-[var(--destructive)]" : "text-[var(--foreground)]"
+            }`}
+          >
+            {formatMoney(Math.abs(cashFlow.saved), {
               currency,
               mode: numberMode,
               masked: privacyMode,
             })}
           </p>
-          <span className="mt-1 inline-block rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--accent-foreground)]">
-            {cashFlow.savingsRatePct.toFixed(0)}% rate
-          </span>
+          {!isOverspent && cashFlow.inflow > 0 ? (
+            <span className="mt-1 inline-block rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--accent-foreground)]">
+              {cashFlow.savingsRatePct.toFixed(0)}% rate
+            </span>
+          ) : null}
         </div>
       </div>
 
       {totalVol > 0 ? (
-        <div className="mt-3.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
+        <div className="mt-4 flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
           <div style={{ width: `${inPct}%` }} className="bg-[var(--primary)]" />
           <div style={{ width: `${outPct}%` }} className="bg-[var(--terracotta)]" />
           <div style={{ width: `${invPct}%` }} className="bg-[var(--chart-1)]" />
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs font-medium">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs font-medium">
+        <Link href="/budget" className="text-[var(--primary)] hover:underline">
+          {hasBudgets ? "Budgets →" : "Set a budget →"}
+        </Link>
         <Link
-          href={`/transactions?month=${currentMonth}`}
+          href="/money/insights"
           className="text-[var(--primary)] hover:underline"
         >
-          View ledger →
+          Insights →
         </Link>
-        <div className="flex items-center gap-4">
-          <Link href="/essentials" className="text-[var(--primary)] hover:underline">
-            Health check →
-          </Link>
-          <Link
-            href="/wealth-insights"
-            className="text-[var(--primary)] hover:underline"
-          >
-            Insights →
-          </Link>
-        </div>
       </div>
     </CardRoot>
   );

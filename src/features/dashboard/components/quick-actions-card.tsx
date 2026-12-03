@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import {
-  HiArrowDownTray,
   HiArrowUpRight,
+  HiArrowUpTray,
   HiBanknotes,
   HiCamera,
-  HiOutlineArrowDownTray,
   HiOutlineArrowUpRight,
+  HiOutlineArrowUpTray,
   HiOutlineBanknotes,
   HiOutlineCamera,
 } from "react-icons/hi2";
@@ -77,22 +77,22 @@ export function QuickActionsCard({ onOpenEntry }: QuickActionsCardProps) {
           </div>
         </Link>
 
-        <a
-          href="/api/export?format=csv"
+        <Link
+          href="/import"
           className="group surface-clay-interactive flex flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center active:scale-[0.98]"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] transition-transform duration-200 group-hover:scale-105">
             <SwapIcon
-              outline={HiOutlineArrowDownTray}
-              solid={HiArrowDownTray}
+              outline={HiOutlineArrowUpTray}
+              solid={HiArrowUpTray}
               className="h-4 w-4"
             />
           </span>
           <div>
-            <p className="text-xs font-semibold text-[var(--foreground)]">Export</p>
-            <p className="text-[10px] text-[var(--muted-foreground)]">Download CSV</p>
+            <p className="text-xs font-semibold text-[var(--foreground)]">Import</p>
+            <p className="text-[10px] text-[var(--muted-foreground)]">CSV / Bank</p>
           </div>
-        </a>
+        </Link>
       </div>
     </section>
   );
