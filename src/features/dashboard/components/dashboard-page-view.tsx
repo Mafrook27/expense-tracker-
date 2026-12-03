@@ -71,6 +71,7 @@ export function DashboardPageView({
               privacyMode={privacyMode}
             />
             <QuickActionsCard onOpenEntry={openEntryModal} />
+            <QuickFixesCard fixes={data.quickFixes} />
           </div>
 
           <div className="space-y-5 lg:col-span-5">
@@ -98,9 +99,6 @@ export function DashboardPageView({
             />
           </div>
         </div>
-
-        {/* Live Actionable Diagnostics */}
-        <QuickFixesCard fixes={data.quickFixes} />
 
         {/* Collapsible Wealth, Investments & Goals Accordions */}
         <OverviewAccordions

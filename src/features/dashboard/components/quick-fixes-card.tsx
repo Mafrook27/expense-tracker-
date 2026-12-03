@@ -12,20 +12,20 @@ export function QuickFixesCard({ fixes }: { fixes: DashboardQuickFix[] }) {
   if (visibleFixes.length === 0) return null;
 
   return (
-    <section aria-label="A few quick fixes" className="space-y-2.5">
+    <section aria-label="A few quick fixes" className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--secondary)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--foreground)]">
           A Few Quick Fixes
         </span>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         {visibleFixes.map((fix) => {
           const isWarn = fix.severity === "warning";
           return (
             <div
               key={fix.id}
-              className="surface-clay flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5"
+              className="surface-clay flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 py-3"
             >
               <div className="flex min-w-[220px] flex-1 items-start gap-3">
                 <span
