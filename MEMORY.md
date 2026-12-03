@@ -74,3 +74,13 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+## 9. Session Notes (2026-12-03) — newer than sections 1–8 where they differ
+- **Auth exists:** every table is scoped by `user_id`; pre-login rows belong to `usr-demo`. Sensitive text fields are encrypted — never change `DATA_ENCRYPTION_KEY` / `AUTH_SECRET` on Vercel, or old data becomes unreadable.
+- **Production DB:** `database-orange-lantern`, connected via the Vercel integration to **Production only**. Verified with real data after reconnecting.
+- **Past "data reset" issue:** Production `TURSO_*` vars were hidden Secrets pointing at some other (never identified) database. Fixed by removing them, then `vercel integration resource disconnect` + `connect database-orange-lantern -e production`, then redeploy. Persistence across a later deploy is still to be confirmed.
+- **Guard:** `ensureDbReady()` throws on Vercel production if the DB URL is a `file:` path.
+- **Other DBs:** `outlay-staging` (Preview) was still in the old pre-login layout. The `expense` DB in the personal Turso org is not used by the app.
+- **Snapshots:** automatic, one per user per UTC day (`snap-auto-<userId>-<date>`), recorded by `recordAutoSnapshot()` after account/asset/liability/transaction/recurring-post routes. New balance-changing routes must call it. Live captures are always dated today; Overview compares with the latest earlier-day snapshot.
+- **Card debt:** counted once via `liabilityTotalsByType()` in `src/features/snapshots/totals.ts`.
+- **Deploy:** push `main` → Production, `staging` → Preview. Commits carry the owner's authorship only.
