@@ -65,9 +65,9 @@ export function ListCardSkeleton({ rows = 4 }: { rows?: number }) {
 
 export function PageShellSkeleton() {
   return (
-    <div className="flex min-h-screen bg-[var(--background)]">
+    <div className="flex h-dvh w-full overflow-hidden overscroll-none bg-[var(--background)]">
       {/* Desktop sidebar skeleton */}
-      <aside className="hidden w-[244px] shrink-0 border-r border-[var(--border)] bg-[var(--card)] p-4 md:block">
+      <aside className="hidden h-full w-[244px] shrink-0 border-r border-[var(--border)] bg-[var(--card)] p-4 md:block">
         <SkeletonBlock className="h-7 w-28" />
         <SkeletonBlock className="mt-4 h-10 w-full rounded-lg" />
         <div className="mt-6 space-y-2">
@@ -84,14 +84,15 @@ export function PageShellSkeleton() {
       </aside>
 
       {/* Main area skeleton */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="surface-glass sticky top-0 z-20 flex h-12 items-center justify-end gap-2 border-b px-6">
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="surface-glass z-20 flex h-12 shrink-0 items-center justify-end gap-2 border-b px-6">
           <SkeletonBlock className="h-7 w-7 rounded-md" />
           <SkeletonBlock className="h-7 w-7 rounded-md" />
           <SkeletonBlock className="h-7 w-16 rounded-md" />
           <SkeletonBlock className="h-7 w-14 rounded-md" />
         </div>
-        <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-8">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-2">
               <SkeletonBlock className="h-8 w-44" />
@@ -110,6 +111,7 @@ export function PageShellSkeleton() {
             </div>
           </div>
         </main>
+        </div>
       </div>
     </div>
   );

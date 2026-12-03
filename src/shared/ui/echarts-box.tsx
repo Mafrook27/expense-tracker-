@@ -62,7 +62,7 @@ export function EChartsBox({
   return (
     <div
       ref={containerRef}
-      className={cn("h-full w-full", className)}
+      className={cn("h-full w-full min-w-0 overflow-hidden", className)}
       style={style}
     />
   );

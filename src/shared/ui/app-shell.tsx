@@ -356,124 +356,127 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         ) : null}
       </div>
 
-      {/* Primary Nav */}
-      <nav
-        aria-label="Main navigation"
-        className={`space-y-1 ${isCompact ? "px-2" : "px-3"}`}
-      >
-        {SIDEBAR_NAV_ITEMS.map((item) => {
-          const active = isNavActive(item);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              title={isCompact ? item.label : undefined}
-              className={`group flex items-center rounded-xl py-2.5 text-sm font-medium transition-colors ${
-                isCompact ? "justify-center px-0" : "gap-3 px-3"
-              } ${
-                active
-                  ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-2xs"
-                  : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
-              }`}
-            >
-              <PrimaryNavIcon icon={item.icon} active={active} />
-              {!isCompact ? <span>{item.label}</span> : null}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* TOOLS section */}
-      <div className={`mt-6 ${isCompact ? "px-2" : "px-3"}`}>
-        {!isCompact ? (
-          <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-            Tools
-          </p>
-        ) : (
-          <div className="mx-2 my-2 border-t border-[var(--border)]" />
-        )}
-        <div className="space-y-0.5">
-          {SIDEBAR_TOOL_LINKS.map((tool) => {
-            const active = pathname.startsWith(tool.href);
+      {/* Scrollable Navigation + Tools */}
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        {/* Primary Nav */}
+        <nav
+          aria-label="Main navigation"
+          className={`space-y-1 ${isCompact ? "px-2" : "px-3"}`}
+        >
+          {SIDEBAR_NAV_ITEMS.map((item) => {
+            const active = isNavActive(item);
             return (
               <Link
-                key={tool.href}
-                href={tool.href}
+                key={item.href}
+                href={item.href}
                 onClick={() => setMobileOpen(false)}
-                title={isCompact ? tool.label : undefined}
-                className={`group flex items-center rounded-xl py-2 text-sm transition-colors ${
+                title={isCompact ? item.label : undefined}
+                className={`group flex items-center rounded-xl py-2.5 text-sm font-medium transition-colors ${
                   isCompact ? "justify-center px-0" : "gap-3 px-3"
                 } ${
                   active
-                    ? "bg-[var(--accent)] font-medium text-[var(--accent-foreground)]"
+                    ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-2xs"
                     : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
                 }`}
               >
-                <ToolLinkIcon icon={tool.icon} active={active} />
-                {!isCompact ? <span>{tool.label}</span> : null}
+                <PrimaryNavIcon icon={item.icon} active={active} />
+                {!isCompact ? <span>{item.label}</span> : null}
               </Link>
             );
           })}
+        </nav>
 
-          <a
-            href="/api/export?format=csv"
-            title={isCompact ? "Export CSV" : undefined}
-            className={`group flex items-center rounded-xl py-2 text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] ${
-              isCompact ? "justify-center px-0" : "gap-3 px-3"
-            }`}
-          >
-            <SwapIcon outline={HiOutlineArrowDownTray} solid={HiArrowDownTray} />
-            {!isCompact ? <span>Export CSV</span> : null}
-          </a>
-
-          <a
-            href="/api/export?format=json"
-            title={isCompact ? "Backup JSON" : undefined}
-            className={`group flex items-center rounded-xl py-2 text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] ${
-              isCompact ? "justify-center px-0" : "gap-3 px-3"
-            }`}
-          >
-            <SwapIcon outline={HiOutlineCamera} solid={HiCamera} />
-            {!isCompact ? <span>Backup JSON</span> : null}
-          </a>
-
-          {isProduction ? (
-            <button
-              type="button"
-              onClick={handleClearData}
-              disabled={resetting}
-              title={isCompact ? "Clear All Data" : undefined}
-              className={`group flex w-full items-center rounded-xl py-2 text-left text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--destructive)] disabled:opacity-60 ${
-                isCompact ? "justify-center px-0" : "gap-3 px-3"
-              }`}
-            >
-              <SwapIcon outline={HiOutlineTrash} solid={HiTrash} />
-              {!isCompact ? <span>Clear All Data</span> : null}
-            </button>
+        {/* TOOLS section */}
+        <div className={`mt-6 pb-2 ${isCompact ? "px-2" : "px-3"}`}>
+          {!isCompact ? (
+            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Tools
+            </p>
           ) : (
-            <button
-              type="button"
-              onClick={handleResetDemo}
-              disabled={resetting}
-              title={isCompact ? "Reset Sample Data" : undefined}
-              className={`group flex w-full items-center rounded-xl py-2 text-left text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] disabled:opacity-60 ${
+            <div className="mx-2 my-2 border-t border-[var(--border)]" />
+          )}
+          <div className="space-y-0.5">
+            {SIDEBAR_TOOL_LINKS.map((tool) => {
+              const active = pathname.startsWith(tool.href);
+              return (
+                <Link
+                  key={tool.href}
+                  href={tool.href}
+                  onClick={() => setMobileOpen(false)}
+                  title={isCompact ? tool.label : undefined}
+                  className={`group flex items-center rounded-xl py-2 text-sm transition-colors ${
+                    isCompact ? "justify-center px-0" : "gap-3 px-3"
+                  } ${
+                    active
+                      ? "bg-[var(--accent)] font-medium text-[var(--accent-foreground)]"
+                      : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  <ToolLinkIcon icon={tool.icon} active={active} />
+                  {!isCompact ? <span>{tool.label}</span> : null}
+                </Link>
+              );
+            })}
+
+            <a
+              href="/api/export?format=csv"
+              title={isCompact ? "Export CSV" : undefined}
+              className={`group flex items-center rounded-xl py-2 text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] ${
                 isCompact ? "justify-center px-0" : "gap-3 px-3"
               }`}
             >
-              <SwapIcon
-                outline={HiOutlineArrowPath}
-                solid={HiArrowPath}
-                className={`h-4 w-4 shrink-0 ${resetting ? "animate-spin" : ""}`}
-              />
-              {!isCompact ? <span>Reset Sample Data</span> : null}
-            </button>
-          )}
+              <SwapIcon outline={HiOutlineArrowDownTray} solid={HiArrowDownTray} />
+              {!isCompact ? <span>Export CSV</span> : null}
+            </a>
+
+            <a
+              href="/api/export?format=json"
+              title={isCompact ? "Backup JSON" : undefined}
+              className={`group flex items-center rounded-xl py-2 text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] ${
+                isCompact ? "justify-center px-0" : "gap-3 px-3"
+              }`}
+            >
+              <SwapIcon outline={HiOutlineCamera} solid={HiCamera} />
+              {!isCompact ? <span>Backup JSON</span> : null}
+            </a>
+
+            {isProduction ? (
+              <button
+                type="button"
+                onClick={handleClearData}
+                disabled={resetting}
+                title={isCompact ? "Clear All Data" : undefined}
+                className={`group flex w-full items-center rounded-xl py-2 text-left text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--destructive)] disabled:opacity-60 ${
+                  isCompact ? "justify-center px-0" : "gap-3 px-3"
+                }`}
+              >
+                <SwapIcon outline={HiOutlineTrash} solid={HiTrash} />
+                {!isCompact ? <span>Clear All Data</span> : null}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                disabled={resetting}
+                title={isCompact ? "Reset Sample Data" : undefined}
+                className={`group flex w-full items-center rounded-xl py-2 text-left text-sm text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] disabled:opacity-60 ${
+                  isCompact ? "justify-center px-0" : "gap-3 px-3"
+                }`}
+              >
+                <SwapIcon
+                  outline={HiOutlineArrowPath}
+                  solid={HiArrowPath}
+                  className={`h-4 w-4 shrink-0 ${resetting ? "animate-spin" : ""}`}
+                />
+                {!isCompact ? <span>Reset Sample Data</span> : null}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Bottom workspace card */}
-      <div className="mt-auto p-3">
+      <div className="shrink-0 p-3">
         {isCompact ? (
           <div
             title={`${BRAND.name} (${envBadgeLabel})`}
@@ -503,10 +506,10 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="flex h-dvh w-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)]">
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden shrink-0 border-r border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:sticky md:top-0 md:block md:h-screen ${
+        className={`hidden h-full shrink-0 border-r border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:block ${
           sidebarCollapsed ? "w-[74px]" : "w-[244px]"
         }`}
       >
@@ -527,9 +530,9 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
       ) : null}
 
       {/* Main Content Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         {/* Light Glassmorphism Top Utility Bar */}
-        <header className="surface-glass sticky top-0 z-30 flex h-12 items-center justify-between border-b px-4 sm:px-6">
+        <header className="surface-glass z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 sm:px-6">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -615,9 +618,11 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
           </div>
         </header>
 
-        <main className="animate-page-enter mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8">
-          {children}
-        </main>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+          <main className="animate-page-enter mx-auto w-full max-w-6xl px-4 py-7 sm:px-8">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
