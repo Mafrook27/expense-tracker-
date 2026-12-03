@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAccountSchema } from "@/features/accounts/schemas";
 import { createAccount, listAccounts } from "@/features/accounts/service";
+import { recordAutoSnapshot } from "@/features/snapshots/auto";
 import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { assertSameOrigin } from "@/shared/security/origin";
 
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const created = await createAccount(user.id, parsed.data);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json({ account: created }, { status: 201 });
   } catch (error) {
     const handled = handleAuthError(error);

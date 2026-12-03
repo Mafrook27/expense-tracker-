@@ -5,6 +5,7 @@ import {
   deleteAccount,
   updateAccount,
 } from "@/features/accounts/service";
+import { recordAutoSnapshot } from "@/features/snapshots/auto";
 import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { assertSameOrigin } from "@/shared/security/origin";
 
@@ -30,6 +31,7 @@ export async function PATCH(
       );
     }
     const updated = await updateAccount(user.id, id, parsed.data);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json({ account: updated });
   } catch (error) {
     const handled = handleAuthError(error);
@@ -54,6 +56,7 @@ export async function DELETE(
     const { user } = await requireApiAuth();
     const { id } = await context.params;
     const result = await deleteAccount(user.id, id);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json(result);
   } catch (error) {
     const handled = handleAuthError(error);

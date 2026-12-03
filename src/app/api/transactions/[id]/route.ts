@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAutoSnapshot } from "@/features/snapshots/auto";
 import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { updateTransactionSchema } from "@/features/transactions/schemas";
 import {
@@ -31,6 +32,7 @@ export async function PATCH(
     }
 
     const updated = await updateTransaction(user.id, id, parsed.data);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json({ transaction: updated });
   } catch (error) {
     const handled = handleAuthError(error);
@@ -58,6 +60,7 @@ export async function DELETE(
     const { user } = await requireApiAuth();
     const { id } = await context.params;
     const result = await deleteTransaction(user.id, id);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json(result);
   } catch (error) {
     const handled = handleAuthError(error);

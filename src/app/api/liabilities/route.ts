@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAutoSnapshot } from "@/features/snapshots/auto";
 import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { createLiabilitySchema } from "@/features/liabilities/schemas";
 import { createLiability, listLiabilities } from "@/features/liabilities/service";
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const created = await createLiability(user.id, parsed.data);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json({ liability: created }, { status: 201 });
   } catch (error) {
     const handled = handleAuthError(error);

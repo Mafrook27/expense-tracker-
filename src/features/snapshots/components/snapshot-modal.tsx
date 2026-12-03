@@ -71,7 +71,6 @@ function SnapshotModalForm({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             mode: "live",
-            date,
             label: label.trim() ? label.trim() : null,
           }),
         });
@@ -139,9 +138,10 @@ function SnapshotModalForm({
               <input
                 type="date"
                 required
+                disabled={mode === "live"}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm tabular-nums text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                className="mt-1 w-full rounded-[var(--radius)] border border-[var(--input)] bg-[var(--background)] px-3 py-2 text-sm tabular-nums text-[var(--foreground)] outline-none focus:border-[var(--ring)] disabled:opacity-60"
               />
             </label>
 
@@ -187,7 +187,7 @@ function SnapshotModalForm({
           ) : (
             <p className="rounded-[var(--radius)] bg-[var(--secondary)] p-3 text-xs text-[var(--muted-foreground)]">
               Computes and records your live Assets, Accounts cash, and Liabilities from
-              the database as of {date}.
+              the database as of today.
             </p>
           )}
 

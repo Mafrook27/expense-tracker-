@@ -6,7 +6,7 @@ import type { SupportedCurrency } from "@/shared/config/brand";
 import {
   convertFromInr,
   formatMoney,
-  formatMonthLabel,
+  formatShortDate,
   type NumberFormatMode,
 } from "@/shared/lib/format";
 import { usePreferences } from "@/shared/providers/preferences-provider";
@@ -90,13 +90,13 @@ export default function SnapshotHistoryChart({
             mode: numberMode,
             masked: privacyMode,
           });
-          return `<div style="font-weight:600;margin-bottom:2px">${formatMonthLabel(snap.date)}</div><div>${metricLabel}: <strong>${formatted}</strong></div>`;
+          return `<div style="font-weight:600;margin-bottom:2px">${formatShortDate(snap.date)}</div><div>${metricLabel}: <strong>${formatted}</strong></div>`;
         },
       },
       xAxis: {
         type: "category",
         boundaryGap: snapshots.length === 1,
-        data: snapshots.map((s) => formatMonthLabel(s.date)),
+        data: snapshots.map((s) => formatShortDate(s.date)),
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: axisLabelColor, fontSize: 11, margin: 12 },

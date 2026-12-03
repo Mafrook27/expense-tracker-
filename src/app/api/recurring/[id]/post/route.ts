@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAutoSnapshot } from "@/features/snapshots/auto";
 import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import {
   postRecurringRuleForMonth,
@@ -20,6 +21,7 @@ export async function POST(
     const { user } = await requireApiAuth();
     const { id } = await context.params;
     const result = await postRecurringRuleForMonth(user.id, id);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
     const handled = handleAuthError(err);

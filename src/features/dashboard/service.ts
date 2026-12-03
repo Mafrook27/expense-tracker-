@@ -6,6 +6,7 @@ import { budgets } from "@/shared/db/tables/budgets";
 import { goals } from "@/shared/db/tables/goals";
 import { liabilities } from "@/shared/db/tables/liabilities";
 import { recurringRules } from "@/shared/db/tables/recurring-rules";
+import { liabilityTotalsByType } from "@/features/snapshots/totals";
 import { snapshots } from "@/shared/db/tables/snapshots";
 import { transactions } from "@/shared/db/tables/transactions";
 import {
@@ -81,10 +82,6 @@ export async function getDashboardSummary(
     .filter((a) => a.type !== "CREDIT_CARD" && a.balance > 0)
     .reduce((sum, a) => sum + a.balance, 0);
 
-  const creditCardDebtFromAccounts = accountRows
-    .filter((a) => a.type === "CREDIT_CARD" && a.balance < 0)
-    .reduce((sum, a) => sum + Math.abs(a.balance), 0);
-
   const assetsByCategoryMap = new Map<string, number>();
   let nonCashAssetsTotal = 0;
   let investedTotal = 0;
@@ -132,22 +129,16 @@ export async function getDashboardSummary(
       };
     });
 
-  const liabilitiesByTypeMap = new Map<string, number>();
-  let totalLiabilities = 0;
-  for (const l of liabilityRows) {
-    const value =
-      l.type === "CREDIT_CARD" && creditCardDebtFromAccounts > 0
-        ? creditCardDebtFromAccounts
-        : l.outstandingBalance;
-    totalLiabilities += value;
-    liabilitiesByTypeMap.set(l.type, (liabilitiesByTypeMap.get(l.type) ?? 0) + value);
-  }
+  const liabilitiesByTypeMap = liabilityTotalsByType(accountRows, liabilityRows);
+  const totalLiabilities = Array.from(liabilitiesByTypeMap.values()).reduce(
+    (sum, v) => sum + v,
+    0
+  );
 
   const netWorth = totalAssets - totalLiabilities;
-  const previousSnapshot =
-    rawSnapshotRows.length >= 2
-      ? rawSnapshotRows[rawSnapshotRows.length - 2]
-      : rawSnapshotRows[0];
+  // Today's auto snapshot equals the live value, so compare with an earlier day.
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const previousSnapshot = rawSnapshotRows.findLast((s) => s.date < todayIso);
   const netWorthDelta = previousSnapshot ? netWorth - previousSnapshot.netWorth : 0;
   const netWorthDeltaPct =
     previousSnapshot && previousSnapshot.netWorth !== 0

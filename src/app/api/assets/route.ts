@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAssetSchema } from "@/features/assets/schemas";
 import { createAsset, listAssets } from "@/features/assets/service";
+import { recordAutoSnapshot } from "@/features/snapshots/auto";
 import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { assertSameOrigin } from "@/shared/security/origin";
 
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const created = await createAsset(user.id, parsed.data);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json({ asset: created }, { status: 201 });
   } catch (error) {
     const handled = handleAuthError(error);

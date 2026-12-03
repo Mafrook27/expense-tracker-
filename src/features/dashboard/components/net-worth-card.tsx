@@ -7,7 +7,6 @@ import type { SupportedCurrency } from "@/shared/config/brand";
 import {
   convertFromInr,
   formatMoney,
-  formatMonthLabel,
   formatShortDate,
   type NumberFormatMode,
 } from "@/shared/lib/format";
@@ -46,7 +45,7 @@ export function NetWorthCard({
 }: NetWorthCardProps) {
   const positiveDelta = netWorthDelta >= 0;
   const chartSeries = snapshots.map((s) => ({
-    label: formatMonthLabel(s.date),
+    label: formatShortDate(s.date),
     rawDate: s.date,
     value: Math.round(convertFromInr(s.netWorth, currency)),
     inrValue: s.netWorth,
@@ -89,7 +88,7 @@ export function NetWorthCard({
               ({positiveDelta ? "+" : ""}
               {netWorthDeltaPct.toFixed(1)}%)
             </span>
-            <span className="text-[var(--muted-foreground)]">vs last snapshot</span>
+            <span className="text-[var(--muted-foreground)]">vs previous snapshot</span>
           </div>
         </div>
 

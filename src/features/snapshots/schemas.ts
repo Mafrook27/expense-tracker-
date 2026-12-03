@@ -2,10 +2,6 @@ import { z } from "zod";
 
 export const createLiveSnapshotSchema = z.object({
   mode: z.literal("live"),
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD")
-    .optional(),
   label: z.string().trim().max(80).nullable().optional(),
 });
 

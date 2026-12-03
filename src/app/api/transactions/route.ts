@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAutoSnapshot } from "@/features/snapshots/auto";
 import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { createTransactionSchema } from "@/features/transactions/schemas";
 import {
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     const created = await createTransaction(user.id, parsed.data);
+    await recordAutoSnapshot(user.id);
     return NextResponse.json({ transaction: created }, { status: 201 });
   } catch (error) {
     const handled = handleAuthError(error);

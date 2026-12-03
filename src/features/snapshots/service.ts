@@ -10,6 +10,7 @@ import {
   decryptRequiredField,
   encryptField,
 } from "@/shared/security/crypto";
+import { liabilityTotalsByType } from "./totals";
 import type { CreateSnapshotInput, UpdateSnapshotInput } from "./schemas";
 import type {
   HoldingRankItem,
@@ -37,18 +38,12 @@ async function computeLiveTotals(userId: string) {
     .filter((a) => a.type !== "CREDIT_CARD" && a.balance > 0)
     .reduce((s, a) => s + a.balance, 0);
 
-  const ccDebt = accountRows
-    .filter((a) => a.type === "CREDIT_CARD" && a.balance < 0)
-    .reduce((s, a) => s + Math.abs(a.balance), 0);
-
   const assetSum = assetRows.reduce((s, a) => s + a.currentValue, 0);
   const totalAssets = assetSum + positiveCash;
 
-  const totalLiabilities = liabilityRows.reduce((s, l) => {
-    const val =
-      l.type === "CREDIT_CARD" && ccDebt > 0 ? ccDebt : l.outstandingBalance;
-    return s + val;
-  }, 0);
+  const totalLiabilities = Array.from(
+    liabilityTotalsByType(accountRows, liabilityRows).values()
+  ).reduce((s, v) => s + v, 0);
 
   return {
     accountRows,
@@ -164,11 +159,16 @@ export async function getPortfolioInsights(
 
   let bestMonthLabel: string | null = null;
   let bestMonthGain = 0;
-  for (const s of enrichedSnapshots) {
-    if (s.delta !== null && s.delta > bestMonthGain) {
-      bestMonthGain = s.delta;
-      bestMonthLabel = formatMonthLabel(s.date);
+  const monthEnd = new Map<string, number>();
+  for (const s of enrichedSnapshots) monthEnd.set(s.date.slice(0, 7), s.netWorth);
+  let previousClose = first?.netWorth ?? 0;
+  for (const [month, close] of monthEnd) {
+    const gain = close - previousClose;
+    if (gain > bestMonthGain) {
+      bestMonthGain = gain;
+      bestMonthLabel = formatMonthLabel(`${month}-01`);
     }
+    previousClose = close;
   }
 
   const avgChangePerSnapshot =
@@ -197,28 +197,33 @@ export async function getPortfolioInsights(
   };
 }
 
-export async function createSnapshot(userId: string, input: CreateSnapshotInput) {
+export async function createSnapshot(
+  userId: string,
+  input: CreateSnapshotInput,
+  autoId?: string
+) {
   await ensureDbReady();
-  const id = `snap-${crypto.randomUUID().slice(0, 8)}`;
+  const id = autoId ?? `snap-${crypto.randomUUID().slice(0, 8)}`;
   const nowIso = new Date().toISOString();
 
   let totalAssets = 0;
   let totalLiabilities = 0;
-  let date = input.date ?? nowIso.slice(0, 10);
+  // A live capture holds today's balances, so it can only be dated today.
+  let date = nowIso.slice(0, 10);
 
   if (input.mode === "live") {
     const live = await computeLiveTotals(userId);
     totalAssets = live.totalAssets;
     totalLiabilities = live.totalLiabilities;
-    date = input.date ?? nowIso.slice(0, 10);
   } else {
+    date = input.date;
     totalAssets = input.totalAssets;
     totalLiabilities = input.totalLiabilities;
   }
 
   const netWorth = totalAssets - totalLiabilities;
 
-  await db.insert(snapshots).values({
+  const insert = db.insert(snapshots).values({
     id,
     userId,
     date,
@@ -229,6 +234,13 @@ export async function createSnapshot(userId: string, input: CreateSnapshotInput)
     currency: "INR",
     createdAt: nowIso,
   });
+  // Same-day auto snapshots overwrite the totals and keep any label.
+  await (autoId
+    ? insert.onConflictDoUpdate({
+        target: snapshots.id,
+        set: { totalAssets, totalLiabilities, netWorth },
+      })
+    : insert);
 
   const [created] = await db
     .select()
