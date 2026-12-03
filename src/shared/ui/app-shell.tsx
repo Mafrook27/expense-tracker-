@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -11,6 +11,7 @@ import {
   HiBuildingLibrary,
   HiCalculator,
   HiCamera,
+  HiCheck,
   HiChevronDown,
   HiChevronLeft,
   HiChevronRight,
@@ -26,8 +27,7 @@ import {
   HiOutlineCalculator,
   HiOutlineCamera,
   HiOutlineChevronDown,
-  HiOutlineChevronLeft,
-  HiOutlineChevronRight,
+  HiOutlineChevronUpDown,
   HiOutlineEye,
   HiOutlineEyeSlash,
   HiOutlineMoon,
@@ -151,8 +151,36 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
   } = usePreferences();
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoMenuOpen, setLogoMenuOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+
+  const logoMenuRef = useRef<HTMLDivElement>(null);
+  const addMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (logoMenuRef.current && !logoMenuRef.current.contains(target)) {
+        setLogoMenuOpen(false);
+      }
+      if (addMenuRef.current && !addMenuRef.current.contains(target)) {
+        setAddMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLogoMenuOpen(false);
+        setAddMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   const isNavActive = (item: SidebarNavItem) => {
     if (item.href === "/") return pathname === "/";
@@ -236,76 +264,134 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
     }
   };
 
-  const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col bg-[var(--card)]">
-      {/* Brand header + Collapse control */}
+  const renderSidebar = (isCompact: boolean, isMobile = false) => (
+    <div className="flex h-full flex-col rounded-2xl bg-[var(--card)]">
+      {/* Sculpted Bridge Overlay Brand Card + Popover */}
       <div
-        className={`flex items-center pt-5 pb-3 ${
-          isCompact ? "justify-center px-2" : "justify-between px-4"
+        ref={!isMobile ? logoMenuRef : undefined}
+        className={`relative shrink-0 ${
+          isMobile ? "px-3 pt-3 pb-3" : "-mx-1.5 -mt-1.5 mb-3 px-1.5 pt-1.5"
         }`}
       >
-        <Link
-          href="/"
-          onClick={() => setMobileOpen(false)}
-          title={BRAND.name}
-          className="inline-flex items-center"
-        >
-          <BrandLogo compact={isCompact} />
-        </Link>
-
-        {!isCompact ? (
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={toggleSidebarCollapsed}
-              aria-label="Collapse sidebar"
-              title="Collapse sidebar"
-              className="group hidden rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] md:inline-flex"
-            >
-              <SwapIcon
-                outline={HiOutlineChevronLeft}
-                solid={HiChevronLeft}
-                className="h-4 w-4"
+        <div className="flex items-center gap-1.5">
+          <button
+            id={!isMobile ? "outlay-logo-trigger" : undefined}
+            type="button"
+            onClick={() => {
+              setLogoMenuOpen((prev) => !prev);
+              setAddMenuOpen(false);
+            }}
+            aria-expanded={logoMenuOpen}
+            title={`${BRAND.name} Workspace`}
+            className={`bridge-logo-shadow flex w-full items-center rounded-xl border border-[var(--border)] bg-[var(--card)] transition-colors hover:bg-[var(--background)]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+              isCompact ? "justify-center p-2" : "justify-between gap-2 px-3 py-2.5"
+            }`}
+          >
+            <BrandLogo compact={isCompact} size="md" />
+            {!isCompact ? (
+              <HiOutlineChevronUpDown
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]"
               />
-            </button>
+            ) : null}
+          </button>
+
+          {isMobile ? (
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
-              className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--secondary)] md:hidden"
+              className="rounded-xl p-2 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
             >
               <HiOutlineXMark className="h-4 w-4" />
             </button>
+          ) : null}
+        </div>
+
+        {/* Workspace Switcher Popover */}
+        {logoMenuOpen && !isMobile ? (
+          <div
+            role="menu"
+            className={`bridge-logo-shadow absolute top-full left-1.5 z-50 mt-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-1.5 ${
+              isCompact ? "w-56" : "right-1.5"
+            }`}
+          >
+            <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Workspace
+            </p>
+            <Link
+              href="/"
+              onClick={() => setLogoMenuOpen(false)}
+              className="flex items-center justify-between rounded-lg bg-[var(--accent)] px-2.5 py-2 text-xs font-semibold text-[var(--accent-foreground)]"
+            >
+              <span>Personal Ledger</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="rounded-full bg-[var(--card)] px-2 py-0.5 text-[10px] font-medium text-[var(--terracotta)]">
+                  {envBadgeLabel}
+                </span>
+                <HiCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </Link>
+            <div className="my-1 border-t border-[var(--border)]" />
+            <Link
+              href="/essentials"
+              onClick={() => setLogoMenuOpen(false)}
+              className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
+            >
+              <span>Financial Profile</span>
+              <span className="text-[10px] text-[var(--muted-foreground)]">10-pt</span>
+            </Link>
+            <Link
+              href="/import"
+              onClick={() => setLogoMenuOpen(false)}
+              className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
+            >
+              <span>Import CSV / TSV</span>
+              <span className="text-[10px] text-[var(--muted-foreground)]">Bank</span>
+            </Link>
+            <a
+              href="/api/export?format=json"
+              onClick={() => setLogoMenuOpen(false)}
+              className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
+            >
+              <span>Download Backup</span>
+              <span className="text-[10px] text-[var(--muted-foreground)]">JSON</span>
+            </a>
           </div>
         ) : null}
-      </div>
 
-      {isCompact ? (
-        <div className="flex justify-center pb-2">
+        {/* Edge-Mounted Circular Collapse Toggle (Desktop) */}
+        {!isMobile ? (
           <button
             type="button"
             onClick={toggleSidebarCollapsed}
-            aria-label="Expand sidebar"
-            title="Expand sidebar"
-            className="group hidden rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] md:inline-flex"
+            aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+            title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+            className="absolute top-4 -right-3.5 z-40 hidden h-7 w-7 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] shadow-md transition-transform hover:scale-105 active:scale-95 md:flex"
           >
-            <SwapIcon
-              outline={HiOutlineChevronRight}
-              solid={HiChevronRight}
-              className="h-4 w-4"
-            />
+            {isCompact ? (
+              <HiChevronRight className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <HiChevronLeft className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       {/* Primary + Add CTA dropdown */}
-      <div className={`relative pb-4 ${isCompact ? "px-2" : "px-3"}`}>
+      <div
+        ref={!isMobile ? addMenuRef : undefined}
+        className={`relative shrink-0 pb-3.5 ${isCompact ? "px-2" : "px-3"}`}
+      >
         <button
           type="button"
-          onClick={() => setAddMenuOpen((prev) => !prev)}
+          onClick={() => {
+            setAddMenuOpen((prev) => !prev);
+            setLogoMenuOpen(false);
+          }}
           aria-expanded={addMenuOpen}
           title="Quick add"
-          className={`group flex w-full items-center rounded-xl bg-[var(--primary)] py-2.5 text-sm font-medium text-[var(--primary-foreground)] shadow-sm transition-all hover:opacity-95 ${
+          className={`group flex w-full items-center rounded-xl bg-[var(--primary)] py-2.5 text-sm font-medium text-[var(--primary-foreground)] shadow-sm transition-all hover:opacity-95 active:scale-[0.98] ${
             isCompact ? "justify-center px-0" : "justify-between px-3.5"
           }`}
         >
@@ -387,7 +473,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         </nav>
 
         {/* TOOLS section */}
-        <div className={`mt-6 pb-2 ${isCompact ? "px-2" : "px-3"}`}>
+        <div className={`mt-5 pb-2 ${isCompact ? "px-2" : "px-3"}`}>
           {!isCompact ? (
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
               Tools
@@ -475,42 +561,64 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         </div>
       </div>
 
-      {/* Bottom workspace card */}
-      <div className="shrink-0 p-3">
+      {/* Bottom PWA Status & Profile Row */}
+      <div className="shrink-0 space-y-2.5 border-t border-[var(--border)] p-3">
         {isCompact ? (
-          <div
-            title={`${BRAND.name} (${envBadgeLabel})`}
-            className="flex justify-center"
-          >
-            <span className="rounded-full border border-[var(--border)] bg-[var(--accent)] px-2 py-1 text-[10px] font-semibold text-[var(--accent-foreground)]">
-              {envBadgeLabel.slice(0, 1)}
+          <div className="flex flex-col items-center gap-2">
+            <span
+              role="status"
+              title={`PWA Offline Ready (${envBadgeLabel})`}
+              aria-label="PWA Offline Ready"
+              className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--primary)]"
+            />
+            <span
+              title={`${BRAND.name} Ledger (${envBadgeLabel})`}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-[11px] font-semibold text-[var(--primary-foreground)]"
+            >
+              OL
             </span>
           </div>
         ) : (
-          <div className="surface-clay rounded-xl bg-[var(--accent)]/65 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[var(--accent-foreground)]">
-                {BRAND.name} Ledger
-              </p>
+          <>
+            <div className="flex items-center justify-between rounded-xl bg-[var(--secondary)]/75 px-2.5 py-1.5">
+              <span className="flex items-center gap-2 text-[11px] font-medium text-[var(--foreground)]">
+                <span
+                  role="status"
+                  aria-label="PWA ready"
+                  className="inline-block h-2 w-2 rounded-full bg-[var(--primary)]"
+                />
+                PWA Offline Ready
+              </span>
               <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--terracotta)]">
                 {envBadgeLabel}
               </span>
             </div>
-            <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-              {BRAND.tagline}
-            </p>
-          </div>
+
+            <div className="flex items-center gap-2.5 px-1">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[11px] font-semibold text-[var(--primary-foreground)]">
+                OL
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[var(--foreground)]">
+                  {BRAND.name} Ledger
+                </p>
+                <p className="truncate text-[11px] text-[var(--muted-foreground)]">
+                  {BRAND.tagline}
+                </p>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </div>
   );
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)]">
-      {/* Desktop Collapsible Sidebar */}
+    <div className="flex h-dvh w-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)] md:gap-4 md:p-3">
+      {/* Desktop Floating Collapsible Dock */}
       <aside
-        className={`hidden h-full shrink-0 border-r border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:block ${
-          sidebarCollapsed ? "w-[74px]" : "w-[244px]"
+        className={`dock-shadow relative z-30 hidden h-full shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:block ${
+          sidebarCollapsed ? "w-[76px]" : "w-[252px]"
         }`}
       >
         {renderSidebar(sidebarCollapsed)}
@@ -524,15 +632,15 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-10 h-full w-64 border-r border-[var(--border)] bg-[var(--card)] shadow-2xl">
-            {renderSidebar(false)}
+            {renderSidebar(false, true)}
           </aside>
         </div>
       ) : null}
 
       {/* Main Content Column */}
-      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Light Glassmorphism Top Utility Bar */}
-        <header className="surface-glass z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 sm:px-6">
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden md:gap-3">
+        {/* Floating Rounded Top Utility Bar */}
+        <header className="surface-glass z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 sm:px-5 md:rounded-2xl md:border">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -619,7 +727,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-          <main className="animate-page-enter mx-auto w-full max-w-6xl px-4 py-7 sm:px-8">
+          <main className="animate-page-enter mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 md:px-2 md:py-2">
             {children}
           </main>
         </div>
