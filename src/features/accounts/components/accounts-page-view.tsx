@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -50,6 +50,25 @@ export function AccountsPageView({
 
   const [modalOpen, setModalOpen] = useState(initialOpenNew);
   const [editing, setEditing] = useState<AccountItem | null>(null);
+
+  useEffect(() => {
+    if (!menuOpenId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest("[data-account-menu]")) {
+        setMenuOpenId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpenId(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpenId]);
 
   const reload = useCallback(async () => {
     const res = await fetch("/api/accounts", { cache: "no-store" });
@@ -160,7 +179,7 @@ export function AccountsPageView({
               return (
                 <section
                   key={group.groupType}
-                  className="surface-clay overflow-hidden rounded-2xl"
+                  className="surface-clay rounded-2xl"
                 >
                   <button
                     type="button"
@@ -170,7 +189,9 @@ export function AccountsPageView({
                         [group.groupType]: !isCollapsed,
                       }))
                     }
-                    className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--background)]/65"
+                    className={`flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--background)]/65 ${
+                      isCollapsed ? "rounded-2xl" : "rounded-t-2xl"
+                    }`}
                   >
                     <div className="flex items-center gap-2">
                       {isCollapsed ? (
@@ -196,7 +217,7 @@ export function AccountsPageView({
                   </button>
 
                   {!isCollapsed ? (
-                    <div className="grid grid-cols-1 gap-3 border-t border-[var(--border)] bg-[var(--background)]/35 p-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 rounded-b-2xl border-t border-[var(--border)] bg-[var(--background)]/35 p-4 md:grid-cols-2 lg:grid-cols-3">
                       {group.members.map((acc) => {
                         const totalDisplay =
                           acc.groupType === "BROKER"
@@ -208,7 +229,9 @@ export function AccountsPageView({
                             key={acc.id}
                             onClick={() => router.push(`/accounts/${acc.id}`)}
                             style={{ borderLeftColor: acc.accentColor }}
-                            className="surface-clay-interactive relative cursor-pointer rounded-xl border-l-[3px] p-4"
+                            className={`surface-clay-interactive relative cursor-pointer rounded-xl border-l-[3px] p-4 ${
+                              menuOpenId === acc.id ? "z-30" : "z-0"
+                            }`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex min-w-0 items-start gap-3">
@@ -245,35 +268,37 @@ export function AccountsPageView({
                               </div>
 
                               <div
+                                data-account-menu
                                 className="relative"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <button
                                   type="button"
                                   aria-label={`Actions for ${acc.name}`}
+                                  aria-expanded={menuOpenId === acc.id}
                                   onClick={() =>
                                     setMenuOpenId((prev) =>
                                       prev === acc.id ? null : acc.id
                                     )
                                   }
-                                  className="rounded-lg p-1 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+                                  className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--secondary)] active:bg-[var(--secondary)]"
                                 >
                                   <HiOutlineEllipsisVertical className="h-4 w-4" />
                                 </button>
 
                                 {menuOpenId === acc.id ? (
-                                  <div className="surface-clay absolute right-0 z-20 mt-1 w-40 rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1 text-xs shadow-xl">
+                                  <div className="surface-clay absolute right-0 z-40 mt-1 w-44 rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1.5 text-xs shadow-xl">
                                     <Link
                                       href={`/accounts/${acc.id}`}
                                       onClick={() => setMenuOpenId(null)}
-                                      className="block px-3 py-1.5 font-medium text-[var(--primary)] hover:bg-[var(--secondary)]"
+                                      className="block px-3 py-2.5 font-medium text-[var(--primary)] hover:bg-[var(--secondary)] md:py-1.5"
                                     >
                                       Open Account
                                     </Link>
                                     <Link
                                       href={`/transactions?accountId=${acc.id}`}
                                       onClick={() => setMenuOpenId(null)}
-                                      className="block px-3 py-1.5 text-[var(--foreground)] hover:bg-[var(--secondary)]"
+                                      className="block px-3 py-2.5 text-[var(--foreground)] hover:bg-[var(--secondary)] md:py-1.5"
                                     >
                                       View Ledger ({acc.transactionCount})
                                     </Link>
@@ -284,14 +309,14 @@ export function AccountsPageView({
                                         setEditing(acc);
                                         setModalOpen(true);
                                       }}
-                                      className="block w-full px-3 py-1.5 text-left text-[var(--foreground)] hover:bg-[var(--secondary)]"
+                                      className="block w-full px-3 py-2.5 text-left text-[var(--foreground)] hover:bg-[var(--secondary)] md:py-1.5"
                                     >
                                       Edit Account
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleDelete(acc)}
-                                      className="block w-full px-3 py-1.5 text-left text-[var(--destructive)] hover:bg-red-500/10"
+                                      className="block w-full px-3 py-2.5 text-left text-[var(--destructive)] hover:bg-red-500/10 md:py-1.5"
                                     >
                                       Delete Account
                                     </button>

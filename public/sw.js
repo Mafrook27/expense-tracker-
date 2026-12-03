@@ -1,4 +1,4 @@
-const CACHE_NAME = "outlay-pwa-v5";
+const CACHE_NAME = "outlay-pwa-v7";
 const STATIC_ASSETS = [
   "/offline",
   "/manifest.json",

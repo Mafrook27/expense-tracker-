@@ -15,6 +15,7 @@ import {
   type IndianBankEntry,
 } from "@/shared/data/indian-banks";
 import { BankLogoBadge } from "@/shared/ui/bank-logo";
+import { ModalPortal } from "@/shared/ui/modal-portal";
 import { BankSelectorList } from "@/features/accounts/components/bank-picker";
 import type { AccountItem, AccountType } from "@/features/accounts/types";
 
@@ -74,7 +75,7 @@ function AccountModalForm({
   onClose,
   editing,
   onSaved,
-  zIndexClass = "z-50",
+  zIndexClass = "z-[100]",
 }: AccountModalProps) {
   const [step, setStep] = useState<1 | 2>(editing ? 2 : 1);
   const [tab, setTab] = useState<CategoryTab>(initialCategoryTab(editing?.type));
@@ -204,20 +205,21 @@ function AccountModalForm({
   };
 
   return (
-    <div
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="acc-modal-title"
-    >
+    <ModalPortal>
       <div
-        className={`surface-clay w-full rounded-2xl p-6 shadow-2xl transition-all ${
-          step === 1 ? "max-w-lg" : "max-w-md"
-        }`}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className={`fixed inset-0 ${zIndexClass} flex items-end justify-center bg-black/45 p-3 backdrop-blur-[3px] sm:items-center sm:p-4`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="acc-modal-title"
       >
+        <div
+          className={`surface-clay max-h-[88dvh] w-full overflow-y-auto overscroll-contain rounded-2xl p-5 shadow-2xl transition-all sm:max-h-[90dvh] sm:p-6 ${
+            step === 1 ? "max-w-lg" : "max-w-md"
+          }`}
+        >
         {/* Minimal Header */}
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -471,5 +473,6 @@ function AccountModalForm({
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

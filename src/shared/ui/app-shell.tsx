@@ -165,6 +165,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
   const [railTooltip, setRailTooltip] = useState<FloatingTooltipState | null>(null);
 
   const addMenuRef = useRef<HTMLDivElement>(null);
+  const mobileAddMenuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -173,14 +174,15 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
   } = useAuth();
 
   useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
-      if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      const inDesktopAdd = addMenuRef.current?.contains(target) ?? false;
+      const inMobileAdd = mobileAddMenuRef.current?.contains(target) ?? false;
+      if (!inDesktopAdd && !inMobileAdd) {
         setAddMenuOpen(false);
       }
-      if (
-        accountMenuRef.current &&
-        !accountMenuRef.current.contains(e.target as Node)
-      ) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(target)) {
         setAccountMenuOpen(false);
       }
     };
@@ -200,10 +202,10 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         toggleSidebarCollapsed();
       }
     };
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [toggleSidebarCollapsed]);
@@ -365,7 +367,10 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               {isMobile ? (
                 <button
                   type="button"
-                  onClick={() => setMobileOpen(false)}
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    setMobileOpen(false);
+                  }}
                   aria-label="Close navigation"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--secondary)] md:hidden"
                 >
@@ -391,7 +396,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
 
         {/* Primary + Add CTA dropdown (Opaque popover) */}
         <div
-          ref={!isMobile ? addMenuRef : undefined}
+          ref={isMobile ? mobileAddMenuRef : addMenuRef}
           className={`relative shrink-0 pt-2 pb-4 ${isCompact ? "px-2" : "px-3"}`}
         >
           <button
@@ -415,7 +420,9 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               <SwapIcon
                 outline={HiOutlineChevronDown}
                 solid={HiChevronDown}
-                className="h-4 w-4 opacity-90"
+                className={`h-4 w-4 opacity-90 transition-transform duration-150 ${
+                  addMenuOpen ? "rotate-180" : ""
+                }`}
               />
             ) : null}
           </button>
@@ -423,9 +430,13 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
           {addMenuOpen ? (
             <div
               role="menu"
-              className={`surface-clay absolute z-40 mt-1.5 rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1.5 shadow-xl ${
-                isCompact ? "left-2 w-48" : "right-3 left-3"
-              }`}
+              className={
+                isMobile
+                  ? "mt-2 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--background)] py-1 shadow-xs"
+                  : `surface-clay absolute z-50 mt-1.5 rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1.5 shadow-xl ${
+                      isCompact ? "left-2 w-48" : "right-3 left-3"
+                    }`
+              }
             >
               {[
                 { kind: "expense" as const, label: "Add Expense" },
@@ -440,7 +451,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
                   type="button"
                   role="menuitem"
                   onClick={() => handleQuickAdd(item.kind)}
-                  className="group flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
+                  className="group flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)] active:bg-[var(--secondary)] md:py-2"
                 >
                   <SwapIcon
                     outline={HiOutlinePlus}
@@ -625,7 +636,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
     <div className="flex h-dvh w-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)]">
       {/* Desktop Collapsible Flush Sidebar */}
       <aside
-        className={`relative z-40 hidden h-full shrink-0 border-r border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:block ${
+        className={`relative z-50 hidden h-full shrink-0 border-r border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:block ${
           sidebarCollapsed ? "w-[74px]" : "w-[244px]"
         }`}
       >
@@ -637,7 +648,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         <div
           role="tooltip"
           style={{ top: railTooltip.top, left: railTooltip.left }}
-          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 items-center gap-2 rounded-full bg-[var(--foreground)] px-3 py-1.5 text-xs font-medium text-[var(--card)] shadow-lg md:flex"
+          className="pointer-events-none fixed z-[60] hidden -translate-y-1/2 items-center gap-2 rounded-full bg-[var(--foreground)] px-3 py-1.5 text-xs font-medium text-[var(--card)] shadow-lg md:flex"
         >
           <span className="whitespace-nowrap">{railTooltip.label}</span>
           {railTooltip.shortcut ? (
@@ -650,12 +661,15 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
 
       {/* Mobile Drawer */}
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div className="fixed inset-0 z-[70] flex md:hidden">
           <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
-            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+            onClick={() => {
+              setAddMenuOpen(false);
+              setMobileOpen(false);
+            }}
           />
-          <aside className="relative z-10 h-full w-64 border-r border-[var(--border)] bg-[var(--card)] shadow-2xl">
+          <aside className="relative z-10 h-full w-72 max-w-[82vw] border-r border-[var(--border)] bg-[var(--card)] shadow-2xl">
             {renderSidebar(false, true)}
           </aside>
         </div>
@@ -664,7 +678,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
       {/* Main Content Column */}
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Utility Bar with uniform 32px-tall aligned controls */}
-        <header className="surface-glass z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 sm:px-6">
+        <header className="surface-glass relative z-40 flex h-12 shrink-0 items-center justify-between border-b px-4 sm:px-6">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -762,7 +776,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               {accountMenuOpen ? (
                 <div
                   role="menu"
-                  className="surface-clay absolute right-0 z-50 mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--popover)] p-2 shadow-xl"
+                  className="surface-clay absolute right-0 z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[var(--border)] bg-[var(--popover)] p-2 shadow-xl"
                 >
                   <div className="border-b border-[var(--border)] px-2.5 py-2">
                     <p className="truncate text-xs font-semibold text-[var(--foreground)]">

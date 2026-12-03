@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
+import { ModalPortal } from "@/shared/ui/modal-portal";
 import type { SnapshotItem } from "@/features/snapshots/types";
 
 interface SnapshotModalProps {
@@ -102,13 +103,17 @@ function SnapshotModalForm({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="snap-modal-title"
-    >
-      <div className="w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-5 shadow-lg">
+    <ModalPortal>
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-3 backdrop-blur-[3px] sm:items-center sm:p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="snap-modal-title"
+      >
+        <div className="surface-clay animate-modal-enter max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
           <h2 id="snap-modal-title" className="font-display text-xl text-[var(--foreground)]">
             {mode === "edit"
@@ -205,5 +210,6 @@ function SnapshotModalForm({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -168,7 +168,7 @@ export function AccountQuickSelect({
           open={modalOpen}
           onClose={() => setOpenState(false)}
           onSaved={registerNewAccount}
-          zIndexClass="z-[60]"
+          zIndexClass="z-[110]"
         />
       </>
     );
@@ -247,7 +247,7 @@ export function AccountQuickSelect({
         open={modalOpen}
         onClose={() => setOpenState(false)}
         onSaved={registerNewAccount}
-        zIndexClass="z-[60]"
+        zIndexClass="z-[110]"
       />
     </div>
   );

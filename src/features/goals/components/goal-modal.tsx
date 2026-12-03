@@ -21,6 +21,7 @@ import {
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import { SwapIcon } from "@/shared/ui/swap-icon";
+import { ModalPortal } from "@/shared/ui/modal-portal";
 import type { GoalCategory, GoalItem } from "@/features/goals/types";
 
 interface GoalModalProps {
@@ -184,16 +185,17 @@ function GoalModalForm({ onClose, editing, onSaved }: GoalModalProps) {
   };
 
   return (
-    <div
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="goal-modal-title"
-    >
-      <div className="surface-clay animate-modal-enter max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl p-6 shadow-2xl">
+    <ModalPortal>
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-3 backdrop-blur-[3px] sm:items-center sm:p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="goal-modal-title"
+      >
+        <div className="surface-clay animate-modal-enter max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl p-5 shadow-2xl sm:max-h-[90dvh] sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span
@@ -395,5 +397,6 @@ function GoalModalForm({ onClose, editing, onSaved }: GoalModalProps) {
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

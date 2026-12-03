@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { CATEGORY_META, getCategoryLabel } from "@/shared/lib/format";
+import { ModalPortal } from "@/shared/ui/modal-portal";
 import {
   CategoryIconBadge,
   CategoryPickerModal,
@@ -93,17 +94,17 @@ function BudgetModalForm({
   };
 
   return (
-    <>
+    <ModalPortal>
       <div
-        onMouseDown={(e) => {
+        onClick={(e) => {
           if (e.target === e.currentTarget && !pickerOpen) onClose();
         }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]"
+        className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-3 backdrop-blur-[3px] sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="budget-modal-title"
       >
-        <div className="surface-clay animate-modal-enter w-full max-w-md rounded-2xl p-6 shadow-2xl">
+        <div className="surface-clay animate-modal-enter max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl p-5 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <CategoryIconBadge categoryKey={category} size="md" />
@@ -223,6 +224,6 @@ function BudgetModalForm({
         onSelect={(key) => setCategory(key)}
         onClose={() => setPickerOpen(false)}
       />
-    </>
+    </ModalPortal>
   );
 }

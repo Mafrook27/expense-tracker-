@@ -88,6 +88,16 @@
     overscroll-behavior: none;
     overflow-x: clip;
   }
+
+  button,
+  a,
+  select,
+  input,
+  [role="button"],
+  [role="menuitem"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 .font-display {
@@ -126,9 +136,11 @@
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
 }
 
-.surface-clay-interactive:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--clay-shadow-hover);
+@media (hover: hover) and (pointer: fine) {
+  .surface-clay-interactive:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--clay-shadow-hover);
+  }
 }
 
 .surface-glass {

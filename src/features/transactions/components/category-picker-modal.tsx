@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { ModalPortal } from "@/shared/ui/modal-portal";
 import type { IconType } from "react-icons";
 import {
   HiBanknotes,
@@ -102,13 +103,19 @@ export function CategoryPickerModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]">
+    <ModalPortal>
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Pick a category"
-        className="surface-clay max-h-[82vh] w-full max-w-2xl overflow-hidden rounded-2xl p-5"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-[110] flex items-end justify-center bg-black/45 p-3 backdrop-blur-[3px] sm:items-center sm:p-4"
       >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pick a category"
+          className="surface-clay max-h-[85dvh] w-full max-w-2xl overflow-hidden rounded-2xl p-4 sm:p-5"
+        >
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-2xl text-[var(--foreground)]">
             Pick a category
@@ -182,5 +189,6 @@ export function CategoryPickerModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }
