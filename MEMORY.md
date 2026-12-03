@@ -16,7 +16,7 @@
 - **No Barrel (`index.ts`) Files:** Always import concrete file paths directly.
 - **React 19 Compliance:** ESLint enforces `react-hooks/set-state-in-effect` as an **error**. Never call `setState` synchronously inside `useEffect` — use `key`-remounted child forms, `useSyncExternalStore`, or event-driven fetches.
 
-## 3. Database Schema (8 Tables in `src/shared/db/tables/`)
+## 3. Database Schema (11 Tables in `src/shared/db/tables/`)
 1. `accounts` (`id`, `name`, `type`, `institution`, `bank_slug`, `last_four`, `balance`, `currency`, `accent_color`, `is_default`, `is_emergency`, `created_at`)
 2. `transactions` (`id`, `account_id`, `type`, `category`, `description`, `amount`, `currency`, `date`, `is_recurring`, `notes`, `tags`, `created_at`)
 3. `assets` (`id`, `name`, `category`, `sub_type`, `invested_amount`, `current_value`, `currency`, `geography`, `institution`, `tags`, `updated_at`)
@@ -25,24 +25,31 @@
 6. `financial_profile` (`id`, `monthly_income`, `monthly_expenses`, `emergency_target_months`, `term_insurance_cover`, `health_insurance_cover`, `fi_target_corpus`, `updated_at`)
 7. `allocation_targets` (`category`, `target_pct`, `updated_at`)
 8. `sip_plans` (`id`, `name`, `category`, `monthly_amount`, `step_up_pct`, `active`, `created_at`)
+9. `budgets` (`category`, `monthly_limit`, `updated_at`)
+10. `recurring_rules` (`id`, `account_id`, `type`, `category`, `description`, `amount`, `day_of_month`, `active`, `last_posted_month`, `created_at`)
+11. `goals` (`id`, `name`, `category`, `target_amount`, `current_amount`, `monthly_contribution`, `target_date`, `notes`, `created_at`)
 
-## 4. App Router Inventory (14 Pages + 16 APIs)
+## 4. App Router Inventory (18 Pages + 21 APIs)
 - **Pages:**
   - `/` (`src/app/page.tsx`) — Overview (Net Worth history, Quick Add, This Month cash flow, Balance Sheet, Spend by Category, Recent Activity)
   - `/transactions` — Cash-flow ledger with unified summary strip, filters, date-grouped feed, and in-place `TransactionModal` (`+ Add Transaction` opens modal directly; `/transactions/new` also remains available as a direct route)
   - `/transactions/new` — Dedicated multi-mode entry route with visual `CategoryPickerModal` (21 icons), tags, `Save & next`
+  - `/budget` — Category Budgets (`BudgetModal`, monthly caps, progress bars, unbudgeted spend discovery)
+  - `/money/insights` — 6-month Cash Flow Trend ECharts bar+line chart, Spend Breakdown, Largest Outflows
+  - `/recurring` — Automated monthly recurring templates (`RecurringModal`, 1-click `Post <month>`, Pause/Resume)
   - `/assets` — Categorized portfolio holdings (collapsible groups, List/Grid toggle, tag/category filters, search, sort, in-place `AssetModal` via `+ Add Asset`)
   - `/assets/new` — Dedicated 2-step Add Asset wizard route
-  - `/liabilities` — Loans & liabilities overview with payoff progress
-  - `/liabilities/new` — 2-step Add Liability wizard
+  - `/liabilities` — Loans & liabilities overview with payoff progress + in-place `LiabilityModal`
+  - `/liabilities/new` — Dedicated 2-step Add Liability wizard route
   - `/accounts` & `/accounts/[id]` — Grouped accounts with always-on bank logos + detail view (inline Balance Adjust, Transactions, Settings)
   - `/allocation` — Target vs Actual Asset Allocation donut + insights, Geography split, Monthly SIP Plan
   - `/wealth-insights` — Portfolio analytics & Net Worth Snapshot history
   - `/essentials` — 10-point Financial Health Score (Emergency Fund, Savings Rate, Term & Health Insurance, FI timeline)
+  - `/goals` — Financial Goals tracker (`GoalModal`, funded progress, pace check, 1-click `+ Log`)
   - `/import` — CSV/TSV Bulk Import for `Income & Expenses` (`Import from Bank` + 4-step `Standard Import`) and `Assets` (`Import from Broker` + `Append` / `Update by Name`)
   - `/calculators` — Interactive SIP, Loan EMI, and FIRE calculators with ECharts
 - **APIs (`/api/`):**
-  - `/api/dashboard`, `/api/transactions`, `/api/transactions/[id]`, `/api/assets`, `/api/assets/[id]`, `/api/liabilities`, `/api/liabilities/[id]`, `/api/accounts`, `/api/accounts/[id]`, `/api/allocation`, `/api/snapshots`, `/api/snapshots/[id]`, `/api/essentials`, `/api/banks`, `/api/export`, `/api/seed` (`POST` dev/staging seed, `403` in prod; `DELETE` clears all tables)
+  - `/api/dashboard`, `/api/transactions`, `/api/transactions/[id]`, `/api/budgets`, `/api/money-insights`, `/api/recurring`, `/api/recurring/[id]`, `/api/recurring/[id]/post`, `/api/goals`, `/api/goals/[id]`, `/api/assets`, `/api/assets/[id]`, `/api/liabilities`, `/api/liabilities/[id]`, `/api/accounts`, `/api/accounts/[id]`, `/api/allocation`, `/api/snapshots`, `/api/snapshots/[id]`, `/api/essentials`, `/api/banks`, `/api/export`, `/api/seed` (`POST` dev/staging seed, `403` in prod; `DELETE` clears all tables)
 
 ## 5. Environments & Cloud Deployment Topology
 - **GitHub:** `Mafrook27/expense-tracker-` (`main`, `staging`), `.github/workflows/ci.yml` runs `typecheck`, `lint`, and `next build`.
@@ -75,5 +82,5 @@ npm run typecheck
 npm run lint
 npm run build
 ```
-- **Completed:** Slice 1, Slice 2 + Essentials, Design System + ECharts + Collapsible Sidebar, `indian-banks` + Account Detail + CSV/TSV Import, Animated Logo + Modern Transactions Feed + Modals/Quick-Add Polish.
-- **Remaining Planned Slices:** Slice 3 (Category Budgets `/budget`, Recurring Templates, Money Insights `/money/insights`), Slice 4 (Goals, Multi-Profile Workspace Switcher).
+- **Completed:** Slice 1, Slice 2 + Essentials, Design System + ECharts + Collapsible Sidebar, `indian-banks` + Account Detail + CSV/TSV Import, Animated Logo + Modern In-Place Modals (`TransactionModal`, `AssetModal`, `LiabilityModal`, `BudgetModal`, `RecurringModal`, `GoalModal`), Slice 3 (`Budgets`, `Money Insights`, `Recurring`), and `Goals`.
+- **Optional Future Work:** Multi-Profile Workspace Switcher (`/settings`) + User Auth (if ever opened to public multi-user accounts).

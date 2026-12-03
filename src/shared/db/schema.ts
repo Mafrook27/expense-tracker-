@@ -6,3 +6,6 @@ export { snapshots, type SnapshotRow } from "./tables/snapshots";
 export { financialProfile, type FinancialProfileRow } from "./tables/financial-profile";
 export { allocationTargets, type AllocationTargetRow } from "./tables/allocation-targets";
 export { sipPlans, type SipPlanRow } from "./tables/sip-plans";
+export { budgets, type BudgetRow } from "./tables/budgets";
+export { recurringRules, type RecurringRuleRow } from "./tables/recurring-rules";
+export { goals, type GoalRow } from "./tables/goals";

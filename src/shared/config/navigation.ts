@@ -42,13 +42,13 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
     label: "Money",
     href: "/transactions",
     icon: "money",
-    matchPrefixes: ["/transactions"],
+    matchPrefixes: ["/transactions", "/budget", "/money", "/recurring"],
   },
   {
     label: "Essentials",
     href: "/essentials",
     icon: "essentials",
-    matchPrefixes: ["/essentials"],
+    matchPrefixes: ["/essentials", "/goals"],
   },
 ];
 
@@ -74,8 +74,12 @@ export const WEALTH_TABS: readonly SectionTabItem[] = [
 
 export const MONEY_TABS: readonly SectionTabItem[] = [
   { label: "Transactions", href: "/transactions" },
+  { label: "Budgets", href: "/budget" },
+  { label: "Insights", href: "/money/insights" },
+  { label: "Recurring", href: "/recurring" },
 ];
 
 export const ESSENTIALS_TABS: readonly SectionTabItem[] = [
   { label: "Essentials", href: "/essentials" },
+  { label: "Goals", href: "/goals" },
 ];

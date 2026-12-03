@@ -155,6 +155,34 @@ async function bootstrapSchemaAndSeed() {
       monthly_budget REAL NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS budgets (
+      category TEXT PRIMARY KEY NOT NULL,
+      monthly_limit REAL NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS recurring_rules (
+      id TEXT PRIMARY KEY NOT NULL,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT NOT NULL,
+      amount REAL NOT NULL,
+      day_of_month INTEGER NOT NULL DEFAULT 1,
+      active INTEGER NOT NULL DEFAULT 1,
+      last_posted_month TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS goals (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'GENERAL',
+      target_amount REAL NOT NULL DEFAULT 0,
+      current_amount REAL NOT NULL DEFAULT 0,
+      monthly_contribution REAL NOT NULL DEFAULT 0,
+      target_date TEXT NOT NULL,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
 
   await ensureColumns("accounts", [

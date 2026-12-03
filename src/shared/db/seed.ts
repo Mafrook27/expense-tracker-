@@ -4,8 +4,11 @@ import {
   accounts,
   allocationTargets,
   assets,
+  budgets,
   financialProfile,
+  goals,
   liabilities,
+  recurringRules,
   sipPlans,
   snapshots,
   transactions,
@@ -35,6 +38,7 @@ export async function seedDatabaseIfEmpty(db: Db) {
 }
 
 export async function clearAllData(db: Db) {
+  await db.delete(recurringRules);
   await db.delete(transactions);
   await db.delete(accounts);
   await db.delete(assets);
@@ -43,6 +47,8 @@ export async function clearAllData(db: Db) {
   await db.delete(financialProfile);
   await db.delete(allocationTargets);
   await db.delete(sipPlans);
+  await db.delete(budgets);
+  await db.delete(goals);
 }
 
 export async function resetAndSeedDatabase(db: Db) {
@@ -636,4 +642,124 @@ async function insertSampleData(db: Db) {
   ]);
 
   await insertDefaultFinancialProfile(db);
+
+  await db.insert(budgets).values([
+    { category: "GROCERIES", monthlyLimit: 12000, updatedAt: nowIso },
+    { category: "FOOD", monthlyLimit: 8000, updatedAt: nowIso },
+    { category: "UTILITIES", monthlyLimit: 5000, updatedAt: nowIso },
+    { category: "TRANSPORT", monthlyLimit: 4500, updatedAt: nowIso },
+    { category: "ENTERTAINMENT", monthlyLimit: 4000, updatedAt: nowIso },
+    { category: "SHOPPING", monthlyLimit: 10000, updatedAt: nowIso },
+  ]);
+
+  const currentYm = new Date().toISOString().slice(0, 7);
+  await db.insert(recurringRules).values([
+    {
+      id: "rec-salary",
+      accountId: "acc-hdfc-salary",
+      type: "INCOME",
+      category: "SALARY",
+      description: "Monthly Tech Salary Credit",
+      amount: 171200,
+      dayOfMonth: 1,
+      active: true,
+      lastPostedMonth: currentYm,
+      createdAt: nowIso,
+    },
+    {
+      id: "rec-emi",
+      accountId: "acc-hdfc-salary",
+      type: "EXPENSE",
+      category: "EMI_LOANS",
+      description: "Home Loan EMI",
+      amount: 34200,
+      dayOfMonth: 5,
+      active: true,
+      lastPostedMonth: currentYm,
+      createdAt: nowIso,
+    },
+    {
+      id: "rec-utilities",
+      accountId: "acc-hdfc-salary",
+      type: "EXPENSE",
+      category: "UTILITIES",
+      description: "Electricity + Fiber Broadband",
+      amount: 4200,
+      dayOfMonth: 10,
+      active: true,
+      lastPostedMonth: null,
+      createdAt: nowIso,
+    },
+    {
+      id: "rec-sip-nifty",
+      accountId: "acc-hdfc-salary",
+      type: "INVESTMENT",
+      category: "INVESTMENT",
+      description: "UTI Nifty 50 Index SIP",
+      amount: 25000,
+      dayOfMonth: 7,
+      active: true,
+      lastPostedMonth: currentYm,
+      createdAt: nowIso,
+    },
+    {
+      id: "rec-subs",
+      accountId: "acc-axis-cc",
+      type: "EXPENSE",
+      category: "SUBSCRIPTIONS",
+      description: "Cloud, Music & Streaming Bundle",
+      amount: 1650,
+      dayOfMonth: 15,
+      active: true,
+      lastPostedMonth: null,
+      createdAt: nowIso,
+    },
+  ]);
+
+  await db.insert(goals).values([
+    {
+      id: "goal-emergency",
+      name: "6-Month Emergency Reserve",
+      category: "EMERGENCY",
+      targetAmount: 300000,
+      currentAmount: 245000,
+      monthlyContribution: 12000,
+      targetDate: "2027-06",
+      notes: "Parked across HDFC Savings & Liquid reserve",
+      createdAt: nowIso,
+    },
+    {
+      id: "goal-prepay",
+      name: "Home Loan Principal Prepayment",
+      category: "HOME",
+      targetAmount: 1000000,
+      currentAmount: 420000,
+      monthlyContribution: 25000,
+      targetDate: "2028-12",
+      notes: "Annual 1-EMI extra principal acceleration",
+      createdAt: nowIso,
+    },
+    {
+      id: "goal-travel",
+      name: "Europe Family Trip",
+      category: "TRAVEL",
+      targetAmount: 450000,
+      currentAmount: 185000,
+      monthlyContribution: 18000,
+      targetDate: "2028-04",
+      notes: "Flights + Schengen rail & stays",
+      createdAt: nowIso,
+    },
+    {
+      id: "goal-fi",
+      name: "Financial Independence Corpus",
+      category: "RETIREMENT",
+      targetAmount: 25000000,
+      currentAmount: 6500000,
+      monthlyContribution: 60000,
+      targetDate: "2036-03",
+      notes: "25x annual expenses target",
+      createdAt: nowIso,
+    },
+  ]);
 }
