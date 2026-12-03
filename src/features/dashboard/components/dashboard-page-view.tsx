@@ -12,6 +12,7 @@ import { OverviewAccordions } from "@/features/dashboard/components/overview-acc
 import { QuickActionsCard } from "@/features/dashboard/components/quick-actions-card";
 import { QuickFixesCard } from "@/features/dashboard/components/quick-fixes-card";
 import { RecentActivityCard } from "@/features/dashboard/components/recent-activity-card";
+import { SpendCategoryCard } from "@/features/dashboard/components/spend-category-card";
 import { TransactionModal } from "@/features/transactions/components/transaction-modal";
 
 export function DashboardPageView({
@@ -82,7 +83,15 @@ export function DashboardPageView({
               privacyMode={privacyMode}
             />
             <RecentActivityCard
-              transactions={data.recentTransactions.slice(0, 4)}
+              transactions={data.recentTransactions.slice(0, 2)}
+              currency={currency}
+              numberMode={numberMode}
+              privacyMode={privacyMode}
+            />
+            <SpendCategoryCard
+              expenseByCategory={data.expenseByCategory}
+              totalOutflow={data.cashFlow.outflow}
+              currentMonth={data.currentMonth}
               currency={currency}
               numberMode={numberMode}
               privacyMode={privacyMode}
