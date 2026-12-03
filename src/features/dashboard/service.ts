@@ -1,4 +1,4 @@
-import { asc, desc } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { assets } from "@/shared/db/tables/assets";
@@ -13,6 +13,7 @@ import {
   LIABILITY_TYPE_LABELS,
   type TransactionType,
 } from "@/shared/lib/format";
+import { decryptField, decryptRequiredField } from "@/shared/security/crypto";
 import type {
   DashboardGoalPreview,
   DashboardInvestmentHolding,
@@ -28,31 +29,51 @@ function monthsUntilTarget(targetYm: string): number {
   return Math.max(1, diff);
 }
 
-export async function getDashboardSummary(): Promise<DashboardPayload> {
+export async function getDashboardSummary(
+  userId: string
+): Promise<DashboardPayload> {
   await ensureDbReady();
 
   const [
-    accountRows,
-    assetRows,
+    rawAccountRows,
+    rawAssetRows,
     liabilityRows,
-    snapshotRows,
-    txRows,
+    rawSnapshotRows,
+    rawTxRows,
     budgetRows,
     recurringRows,
-    goalRows,
+    rawGoalRows,
   ] = await Promise.all([
-    db.select().from(accounts),
-    db.select().from(assets),
-    db.select().from(liabilities),
-    db.select().from(snapshots).orderBy(asc(snapshots.date)),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
+    db.select().from(assets).where(eq(assets.userId, userId)),
+    db.select().from(liabilities).where(eq(liabilities.userId, userId)),
+    db
+      .select()
+      .from(snapshots)
+      .where(eq(snapshots.userId, userId))
+      .orderBy(asc(snapshots.date)),
     db
       .select()
       .from(transactions)
+      .where(eq(transactions.userId, userId))
       .orderBy(desc(transactions.date), desc(transactions.createdAt)),
-    db.select().from(budgets),
-    db.select().from(recurringRules),
-    db.select().from(goals).orderBy(asc(goals.targetDate)),
+    db.select().from(budgets).where(eq(budgets.userId, userId)),
+    db.select().from(recurringRules).where(eq(recurringRules.userId, userId)),
+    db
+      .select()
+      .from(goals)
+      .where(eq(goals.userId, userId))
+      .orderBy(asc(goals.targetDate)),
   ]);
+
+  const accountRows = rawAccountRows.map((a) => ({
+    ...a,
+    name: decryptRequiredField(a.name, `${userId}:accounts:name`),
+  }));
+  const assetRows = rawAssetRows.map((a) => ({
+    ...a,
+    name: decryptRequiredField(a.name, `${userId}:assets:name`),
+  }));
 
   const accountMap = new Map(accountRows.map((a) => [a.id, a]));
 
@@ -124,7 +145,9 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
 
   const netWorth = totalAssets - totalLiabilities;
   const previousSnapshot =
-    snapshotRows.length >= 2 ? snapshotRows[snapshotRows.length - 2] : snapshotRows[0];
+    rawSnapshotRows.length >= 2
+      ? rawSnapshotRows[rawSnapshotRows.length - 2]
+      : rawSnapshotRows[0];
   const netWorthDelta = previousSnapshot ? netWorth - previousSnapshot.netWorth : 0;
   const netWorthDeltaPct =
     previousSnapshot && previousSnapshot.netWorth !== 0
@@ -139,7 +162,7 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
   let monthInvested = 0;
   const expenseByCategoryMap = new Map<string, number>();
 
-  for (const tx of txRows) {
+  for (const tx of rawTxRows) {
     if (!tx.date.startsWith(currentMonthPrefix)) continue;
     if (tx.type === "INCOME") monthIn += tx.amount;
     else if (tx.type === "EXPENSE") {
@@ -154,8 +177,7 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
   const monthSaved = monthIn - monthOut;
   const savingsRatePct = monthIn > 0 ? (monthSaved / monthIn) * 100 : 0;
 
-  // Goals summary
-  const goalsPreview: DashboardGoalPreview[] = goalRows.map((r) => {
+  const goalsPreview: DashboardGoalPreview[] = rawGoalRows.map((r) => {
     const progressPct =
       r.targetAmount > 0 ? Math.min(100, (r.currentAmount / r.targetAmount) * 100) : 0;
     const remainingAmount = Math.max(0, r.targetAmount - r.currentAmount);
@@ -169,7 +191,7 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
 
     return {
       id: r.id,
-      name: r.name,
+      name: decryptRequiredField(r.name, `${userId}:goals:name`),
       category: r.category,
       targetAmount: r.targetAmount,
       currentAmount: r.currentAmount,
@@ -183,7 +205,6 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
 
   const goalsOffTrackCount = goalsPreview.filter((g) => g.status === "BEHIND").length;
 
-  // Dynamic Quick Fixes diagnostics
   const quickFixes: DashboardQuickFix[] = [];
 
   if (hasCashAssetRecord && positiveCashTotal > 0) {
@@ -252,7 +273,7 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
     });
   }
 
-  const latestSnapshot = snapshotRows[snapshotRows.length - 1];
+  const latestSnapshot = rawSnapshotRows[rawSnapshotRows.length - 1];
   const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
@@ -307,21 +328,24 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
         amount,
       }))
       .sort((a, b) => b.amount - a.amount),
-    snapshots: snapshotRows.map((s) => ({
+    snapshots: rawSnapshotRows.map((s) => ({
       id: s.id,
       date: s.date,
-      label: s.label,
+      label: decryptField(s.label, `${userId}:snapshots:label`),
       totalAssets: s.totalAssets,
       totalLiabilities: s.totalLiabilities,
       netWorth: s.netWorth,
     })),
-    recentTransactions: txRows.slice(0, 6).map((tx) => ({
+    recentTransactions: rawTxRows.slice(0, 6).map((tx) => ({
       id: tx.id,
       accountId: tx.accountId,
       accountName: accountMap.get(tx.accountId)?.name ?? "Account",
       type: tx.type as TransactionType,
       category: tx.category,
-      description: tx.description,
+      description: decryptRequiredField(
+        tx.description,
+        `${userId}:transactions:description`
+      ),
       amount: tx.amount,
       date: tx.date,
       isRecurring: tx.isRecurring,
@@ -337,7 +361,7 @@ export async function getDashboardSummary(): Promise<DashboardPayload> {
       accounts: accountRows.length,
       assets: assetRows.length,
       liabilities: liabilityRows.length,
-      transactions: txRows.length,
+      transactions: rawTxRows.length,
     },
     quickFixes,
     investments: {

@@ -11,7 +11,6 @@ import {
   HiOutlineBookmark,
   HiOutlineChevronRight,
   HiOutlinePlus,
-  HiOutlineXMark,
 } from "react-icons/hi2";
 import { toast } from "sonner";
 import {
@@ -22,6 +21,7 @@ import {
 import { usePreferences } from "@/shared/providers/preferences-provider";
 import { AppShell, type QuickAddKind } from "@/shared/ui/app-shell";
 import { CardRoot } from "@/shared/ui/card";
+import { AccountQuickSelect } from "@/features/accounts/components/account-quick-select";
 import {
   CategoryIconBadge,
   CategoryPickerModal,
@@ -131,8 +131,6 @@ export function AddTransactionPageView({
     else if (kind === "snapshot") router.push("/wealth-insights?tab=snapshots&new=1");
   };
 
-  const selectedAccount = accounts.find((a) => a.id === accountId);
-
   return (
     <AppShell onQuickAdd={handleQuickAdd}>
       <div className="mx-auto max-w-2xl space-y-5">
@@ -215,45 +213,16 @@ export function AddTransactionPageView({
 
             {/* Account row */}
             <div className="flex items-center justify-between gap-4 px-5 py-3.5">
-              <label
-                htmlFor="tx-account"
-                className="text-xs font-medium text-[var(--foreground)]"
-              >
+              <span className="text-xs font-medium text-[var(--foreground)]">
                 Account
-              </label>
-              {accounts.length === 0 ? (
-                <Link
-                  href="/accounts?new=1"
-                  className="text-xs font-medium text-[var(--primary)] hover:underline"
-                >
-                  + Create account first
-                </Link>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <select
-                    id="tx-account"
-                    value={accountId}
-                    onChange={(e) => setAccountId(e.target.value)}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
-                  >
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                  {selectedAccount ? (
-                    <button
-                      type="button"
-                      onClick={() => setAccountId(accounts[0]?.id ?? "")}
-                      title="Reset to default account"
-                      className="rounded p-1 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
-                    >
-                      <HiOutlineXMark className="h-3.5 w-3.5" />
-                    </button>
-                  ) : null}
-                </div>
-              )}
+              </span>
+              <AccountQuickSelect
+                accounts={accounts}
+                value={accountId}
+                onChange={setAccountId}
+                onAccountCreated={() => router.refresh()}
+                variant="inline"
+              />
             </div>
 
             {/* Date row */}

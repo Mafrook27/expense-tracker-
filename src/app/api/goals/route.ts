@@ -1,14 +1,30 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { createGoalSchema } from "@/features/goals/schemas";
 import { createGoal, GoalServiceError, listGoals } from "@/features/goals/service";
+import { assertSameOrigin } from "@/shared/security/origin";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const payload = await listGoals();
-  return NextResponse.json(payload);
+  try {
+    const { user } = await requireApiAuth();
+    const payload = await listGoals(user.id);
+    return NextResponse.json(payload);
+  } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
+    return NextResponse.json({ error: "Failed to load goals" }, { status: 500 });
+  }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const body = await request.json();
     const parsed = createGoalSchema.safeParse(body);
     if (!parsed.success) {
@@ -18,9 +34,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const goal = await createGoal(parsed.data);
+    const goal = await createGoal(user.id, parsed.data);
     return NextResponse.json({ goal }, { status: 201 });
   } catch (err) {
+    const handled = handleAuthError(err);
+    if (handled) return handled;
     if (err instanceof GoalServiceError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }

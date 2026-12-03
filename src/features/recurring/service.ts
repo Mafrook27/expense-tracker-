@@ -1,8 +1,9 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { recurringRules } from "@/shared/db/tables/recurring-rules";
 import type { TransactionType } from "@/shared/lib/format";
+import { decryptRequiredField, encryptRequiredField } from "@/shared/security/crypto";
 import { createTransaction } from "@/features/transactions/service";
 import type { CreateRecurringInput, UpdateRecurringInput } from "./schemas";
 import type { RecurringPayload, RecurringRuleItem } from "./types";
@@ -15,15 +16,28 @@ export class RecurringServiceError extends Error {
   }
 }
 
-export async function listRecurringRules(): Promise<RecurringPayload> {
+export async function listRecurringRules(
+  userId: string
+): Promise<RecurringPayload> {
   await ensureDbReady();
 
   const currentMonth = new Date().toISOString().slice(0, 7);
 
-  const [ruleRows, accountRows] = await Promise.all([
-    db.select().from(recurringRules).orderBy(asc(recurringRules.dayOfMonth)),
-    db.select().from(accounts).orderBy(asc(accounts.name)),
+  const [ruleRows, rawAccounts] = await Promise.all([
+    db
+      .select()
+      .from(recurringRules)
+      .where(eq(recurringRules.userId, userId))
+      .orderBy(asc(recurringRules.dayOfMonth)),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
   ]);
+
+  const accountRows = rawAccounts
+    .map((a) => ({
+      ...a,
+      name: decryptRequiredField(a.name, `${userId}:accounts:name`),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const accountMap = new Map(accountRows.map((a) => [a.id, a.name]));
 
@@ -33,7 +47,10 @@ export async function listRecurringRules(): Promise<RecurringPayload> {
     accountName: accountMap.get(r.accountId) ?? "Account",
     type: r.type as TransactionType,
     category: r.category,
-    description: r.description,
+    description: decryptRequiredField(
+      r.description,
+      `${userId}:recurring_rules:description`
+    ),
     amount: r.amount,
     dayOfMonth: r.dayOfMonth,
     active: r.active,
@@ -74,13 +91,16 @@ export async function listRecurringRules(): Promise<RecurringPayload> {
   };
 }
 
-export async function createRecurringRule(data: CreateRecurringInput) {
+export async function createRecurringRule(
+  userId: string,
+  data: CreateRecurringInput
+) {
   await ensureDbReady();
 
   const [acc] = await db
     .select({ id: accounts.id })
     .from(accounts)
-    .where(eq(accounts.id, data.accountId))
+    .where(and(eq(accounts.id, data.accountId), eq(accounts.userId, userId)))
     .limit(1);
 
   if (!acc) {
@@ -92,10 +112,14 @@ export async function createRecurringRule(data: CreateRecurringInput) {
 
   await db.insert(recurringRules).values({
     id,
+    userId,
     accountId: data.accountId,
     type: data.type,
     category: data.category,
-    description: data.description,
+    description: encryptRequiredField(
+      data.description,
+      `${userId}:recurring_rules:description`
+    ),
     amount: data.amount,
     dayOfMonth: data.dayOfMonth,
     active: data.active,
@@ -106,23 +130,44 @@ export async function createRecurringRule(data: CreateRecurringInput) {
   const [created] = await db
     .select()
     .from(recurringRules)
-    .where(eq(recurringRules.id, id))
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)))
     .limit(1);
 
-  return created;
+  return {
+    ...created,
+    description: decryptRequiredField(
+      created.description,
+      `${userId}:recurring_rules:description`
+    ),
+  };
 }
 
-export async function updateRecurringRule(id: string, patch: UpdateRecurringInput) {
+export async function updateRecurringRule(
+  userId: string,
+  id: string,
+  patch: UpdateRecurringInput
+) {
   await ensureDbReady();
 
   const [existing] = await db
     .select()
     .from(recurringRules)
-    .where(eq(recurringRules.id, id))
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)))
     .limit(1);
 
   if (!existing) {
     throw new RecurringServiceError("Recurring rule not found", 404);
+  }
+
+  if (patch.accountId !== undefined) {
+    const [acc] = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.id, patch.accountId), eq(accounts.userId, userId)))
+      .limit(1);
+    if (!acc) {
+      throw new RecurringServiceError("Selected account not found", 404);
+    }
   }
 
   await db
@@ -131,44 +176,59 @@ export async function updateRecurringRule(id: string, patch: UpdateRecurringInpu
       ...(patch.accountId !== undefined ? { accountId: patch.accountId } : {}),
       ...(patch.type !== undefined ? { type: patch.type } : {}),
       ...(patch.category !== undefined ? { category: patch.category } : {}),
-      ...(patch.description !== undefined ? { description: patch.description } : {}),
+      ...(patch.description !== undefined
+        ? {
+            description: encryptRequiredField(
+              patch.description,
+              `${userId}:recurring_rules:description`
+            ),
+          }
+        : {}),
       ...(patch.amount !== undefined ? { amount: patch.amount } : {}),
       ...(patch.dayOfMonth !== undefined ? { dayOfMonth: patch.dayOfMonth } : {}),
       ...(patch.active !== undefined ? { active: patch.active } : {}),
     })
-    .where(eq(recurringRules.id, id));
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)));
 
   const [updated] = await db
     .select()
     .from(recurringRules)
-    .where(eq(recurringRules.id, id))
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)))
     .limit(1);
 
-  return updated;
+  return {
+    ...updated,
+    description: decryptRequiredField(
+      updated.description,
+      `${userId}:recurring_rules:description`
+    ),
+  };
 }
 
-export async function deleteRecurringRule(id: string) {
+export async function deleteRecurringRule(userId: string, id: string) {
   await ensureDbReady();
   const [existing] = await db
     .select()
     .from(recurringRules)
-    .where(eq(recurringRules.id, id))
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)))
     .limit(1);
 
   if (!existing) {
     throw new RecurringServiceError("Recurring rule not found", 404);
   }
 
-  await db.delete(recurringRules).where(eq(recurringRules.id, id));
+  await db
+    .delete(recurringRules)
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)));
 }
 
-export async function postRecurringRuleForMonth(id: string) {
+export async function postRecurringRuleForMonth(userId: string, id: string) {
   await ensureDbReady();
 
   const [rule] = await db
     .select()
     .from(recurringRules)
-    .where(eq(recurringRules.id, id))
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)))
     .limit(1);
 
   if (!rule) {
@@ -188,12 +248,16 @@ export async function postRecurringRuleForMonth(id: string) {
     "0"
   );
   const postDate = `${currentMonth}-${paddedDay}`;
+  const description = decryptRequiredField(
+    rule.description,
+    `${userId}:recurring_rules:description`
+  );
 
-  const createdTx = await createTransaction({
+  const createdTx = await createTransaction(userId, {
     accountId: rule.accountId,
     type: rule.type as TransactionType,
     category: rule.category,
-    description: rule.description,
+    description,
     amount: rule.amount,
     currency: "INR",
     date: postDate,
@@ -205,7 +269,7 @@ export async function postRecurringRuleForMonth(id: string) {
   await db
     .update(recurringRules)
     .set({ lastPostedMonth: currentMonth })
-    .where(eq(recurringRules.id, id));
+    .where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)));
 
   return { transaction: createdTx, month: currentMonth };
 }

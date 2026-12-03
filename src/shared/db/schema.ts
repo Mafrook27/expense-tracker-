@@ -9,3 +9,7 @@ export { sipPlans, type SipPlanRow } from "./tables/sip-plans";
 export { budgets, type BudgetRow } from "./tables/budgets";
 export { recurringRules, type RecurringRuleRow } from "./tables/recurring-rules";
 export { goals, type GoalRow } from "./tables/goals";
+export { users, type UserRow } from "./tables/users";
+export { oauthAccounts, type OAuthAccountRow } from "./tables/oauth-accounts";
+export { sessions, type SessionRow } from "./tables/sessions";
+export { authRateLimits, type AuthRateLimitRow } from "./tables/auth-rate-limits";

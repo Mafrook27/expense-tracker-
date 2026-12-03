@@ -3,6 +3,7 @@ import { accounts } from "./accounts";
 
 export const transactions = sqliteTable("transactions", {
   id: text("id").primaryKey(),
+  userId: text("user_id").notNull().default("usr-demo"),
   accountId: text("account_id")
     .notNull()
     .references(() => accounts.id, { onDelete: "cascade" }),

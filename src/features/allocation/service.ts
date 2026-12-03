@@ -1,10 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { allocationTargets } from "@/shared/db/tables/allocation-targets";
 import { assets } from "@/shared/db/tables/assets";
 import { sipPlans } from "@/shared/db/tables/sip-plans";
 import { ASSET_CATEGORY_LABELS, formatMoney } from "@/shared/lib/format";
+import { decryptRequiredField, encryptRequiredField } from "@/shared/security/crypto";
 import type {
   AllocationInsight,
   AllocationPayload,
@@ -25,14 +26,20 @@ const ALLOCATION_CATEGORIES: {
   { category: "CASH_SAVINGS", label: "Cash & Savings", color: "#475569", defaultTarget: 5 },
 ];
 
-export async function getAllocationOverview(): Promise<AllocationPayload> {
+export async function getAllocationOverview(
+  userId: string
+): Promise<AllocationPayload> {
   await ensureDbReady();
 
   const [assetRows, accountRows, targetRows, sipRows] = await Promise.all([
-    db.select().from(assets),
-    db.select().from(accounts),
-    db.select().from(allocationTargets),
-    db.select().from(sipPlans).orderBy(asc(sipPlans.createdAt)),
+    db.select().from(assets).where(eq(assets.userId, userId)),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
+    db.select().from(allocationTargets).where(eq(allocationTargets.userId, userId)),
+    db
+      .select()
+      .from(sipPlans)
+      .where(eq(sipPlans.userId, userId))
+      .orderBy(asc(sipPlans.createdAt)),
   ]);
 
   const targetMap = new Map(targetRows.map((r) => [r.category, r.targetPct]));
@@ -71,7 +78,6 @@ export async function getAllocationOverview(): Promise<AllocationPayload> {
     };
   });
 
-  // Include any extra holdings outside the core 5 buckets cleanly
   for (const [cat, val] of valueMap.entries()) {
     if (!ALLOCATION_CATEGORIES.some((c) => c.category === cat) && val > 0) {
       const actualPct = totalAssetValue > 0 ? (val / totalAssetValue) * 100 : 0;
@@ -155,9 +161,14 @@ export async function getAllocationOverview(): Promise<AllocationPayload> {
       .sort((a, b) => b.value - a.value);
   };
 
+  const decSipRows = sipRows.map((s) => ({
+    ...s,
+    name: decryptRequiredField(s.name, `${userId}:sip_plans:name`),
+  }));
+
   const monthlySipBudget =
-    sipRows.find((s) => s.monthlyBudget > 0)?.monthlyBudget ??
-    sipRows.reduce((sum, s) => sum + s.monthlyAmount, 0);
+    decSipRows.find((s) => s.monthlyBudget > 0)?.monthlyBudget ??
+    decSipRows.reduce((sum, s) => sum + s.monthlyAmount, 0);
 
   return {
     totalAssetValue,
@@ -167,11 +178,12 @@ export async function getAllocationOverview(): Promise<AllocationPayload> {
     geographyAll: buildGeo(false),
     geographyEquity: buildGeo(true),
     monthlySipBudget,
-    sipPlans: sipRows,
+    sipPlans: decSipRows,
   };
 }
 
 export async function saveAllocationTargets(
+  userId: string,
   targets: { category: string; targetPct: number }[]
 ) {
   await ensureDbReady();
@@ -180,22 +192,35 @@ export async function saveAllocationTargets(
   for (const t of targets) {
     await db
       .insert(allocationTargets)
-      .values({ category: t.category, targetPct: t.targetPct, updatedAt: nowIso })
+      .values({
+        userId,
+        category: t.category,
+        targetPct: t.targetPct,
+        updatedAt: nowIso,
+      })
       .onConflictDoUpdate({
-        target: allocationTargets.category,
+        target: [allocationTargets.userId, allocationTargets.category],
         set: { targetPct: t.targetPct, updatedAt: nowIso },
       });
   }
-  return getAllocationOverview();
+  return getAllocationOverview(userId);
 }
 
-export async function setMonthlySipBudget(monthlyBudget: number) {
+export async function setMonthlySipBudget(
+  userId: string,
+  monthlyBudget: number
+) {
   await ensureDbReady();
-  const existing = await db.select().from(sipPlans);
+  const existing = await db
+    .select()
+    .from(sipPlans)
+    .where(eq(sipPlans.userId, userId));
+
   if (existing.length === 0) {
     await db.insert(sipPlans).values({
       id: `sip-budget-${crypto.randomUUID().slice(0, 6)}`,
-      name: "Core Monthly SIP",
+      userId,
+      name: encryptRequiredField("Core Monthly SIP", `${userId}:sip_plans:name`),
       category: "EQUITY",
       allocationPct: 100,
       monthlyAmount: monthlyBudget,
@@ -213,21 +238,27 @@ export async function setMonthlySipBudget(monthlyBudget: number) {
               ? Math.round((monthlyBudget * row.allocationPct) / 100)
               : row.monthlyAmount,
         })
-        .where(eq(sipPlans.id, row.id));
+        .where(and(eq(sipPlans.id, row.id), eq(sipPlans.userId, userId)));
     }
   }
-  return getAllocationOverview();
+  return getAllocationOverview(userId);
 }
 
-export async function createSipInstrument(input: {
-  name: string;
-  category: string;
-  allocationPct: number;
-  monthlyAmount: number;
-  monthlyBudget: number;
-}) {
+export async function createSipInstrument(
+  userId: string,
+  input: {
+    name: string;
+    category: string;
+    allocationPct: number;
+    monthlyAmount: number;
+    monthlyBudget: number;
+  }
+) {
   await ensureDbReady();
-  const existing = await db.select().from(sipPlans);
+  const existing = await db
+    .select()
+    .from(sipPlans)
+    .where(eq(sipPlans.userId, userId));
   const budget =
     input.monthlyBudget > 0
       ? input.monthlyBudget
@@ -239,18 +270,21 @@ export async function createSipInstrument(input: {
 
   await db.insert(sipPlans).values({
     id: `sip-${crypto.randomUUID().slice(0, 8)}`,
-    name: input.name,
+    userId,
+    name: encryptRequiredField(input.name, `${userId}:sip_plans:name`),
     category: input.category,
     allocationPct: input.allocationPct,
     monthlyAmount: resolvedAmount,
     monthlyBudget: budget,
     createdAt: new Date().toISOString(),
   });
-  return getAllocationOverview();
+  return getAllocationOverview(userId);
 }
 
-export async function deleteSipInstrument(id: string) {
+export async function deleteSipInstrument(userId: string, id: string) {
   await ensureDbReady();
-  await db.delete(sipPlans).where(eq(sipPlans.id, id));
-  return getAllocationOverview();
+  await db
+    .delete(sipPlans)
+    .where(and(eq(sipPlans.id, id), eq(sipPlans.userId, userId)));
+  return getAllocationOverview(userId);
 }

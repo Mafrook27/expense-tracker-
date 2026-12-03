@@ -1,10 +1,15 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { assets } from "@/shared/db/tables/assets";
 import { liabilities } from "@/shared/db/tables/liabilities";
 import { snapshots } from "@/shared/db/tables/snapshots";
 import { ASSET_CATEGORY_LABELS, formatMonthLabel } from "@/shared/lib/format";
+import {
+  decryptField,
+  decryptRequiredField,
+  encryptField,
+} from "@/shared/security/crypto";
 import type { CreateSnapshotInput, UpdateSnapshotInput } from "./schemas";
 import type {
   HoldingRankItem,
@@ -21,11 +26,11 @@ export class SnapshotServiceError extends Error {
   }
 }
 
-async function computeLiveTotals() {
+async function computeLiveTotals(userId: string) {
   const [accountRows, assetRows, liabilityRows] = await Promise.all([
-    db.select().from(accounts),
-    db.select().from(assets),
-    db.select().from(liabilities),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
+    db.select().from(assets).where(eq(assets.userId, userId)),
+    db.select().from(liabilities).where(eq(liabilities.userId, userId)),
   ]);
 
   const positiveCash = accountRows
@@ -47,7 +52,10 @@ async function computeLiveTotals() {
 
   return {
     accountRows,
-    assetRows,
+    assetRows: assetRows.map((a) => ({
+      ...a,
+      name: decryptRequiredField(a.name, `${userId}:assets:name`),
+    })),
     liabilityRows,
     totalAssets,
     totalLiabilities,
@@ -55,12 +63,18 @@ async function computeLiveTotals() {
   };
 }
 
-export async function getPortfolioInsights(): Promise<PortfolioInsightsPayload> {
+export async function getPortfolioInsights(
+  userId: string
+): Promise<PortfolioInsightsPayload> {
   await ensureDbReady();
 
   const [live, snapshotRows] = await Promise.all([
-    computeLiveTotals(),
-    db.select().from(snapshots).orderBy(asc(snapshots.date), asc(snapshots.createdAt)),
+    computeLiveTotals(userId),
+    db
+      .select()
+      .from(snapshots)
+      .where(eq(snapshots.userId, userId))
+      .orderBy(asc(snapshots.date), asc(snapshots.createdAt)),
   ]);
 
   const portfolioInvested = live.assetRows.reduce((s, a) => s + a.investedAmount, 0);
@@ -131,7 +145,7 @@ export async function getPortfolioInsights(): Promise<PortfolioInsightsPayload> 
     return {
       id: row.id,
       date: row.date,
-      label: row.label,
+      label: decryptField(row.label, `${userId}:snapshots:label`),
       totalAssets: row.totalAssets,
       totalLiabilities: row.totalLiabilities,
       netWorth: row.netWorth,
@@ -183,7 +197,7 @@ export async function getPortfolioInsights(): Promise<PortfolioInsightsPayload> 
   };
 }
 
-export async function createSnapshot(input: CreateSnapshotInput) {
+export async function createSnapshot(userId: string, input: CreateSnapshotInput) {
   await ensureDbReady();
   const id = `snap-${crypto.randomUUID().slice(0, 8)}`;
   const nowIso = new Date().toISOString();
@@ -193,7 +207,7 @@ export async function createSnapshot(input: CreateSnapshotInput) {
   let date = input.date ?? nowIso.slice(0, 10);
 
   if (input.mode === "live") {
-    const live = await computeLiveTotals();
+    const live = await computeLiveTotals(userId);
     totalAssets = live.totalAssets;
     totalLiabilities = live.totalLiabilities;
     date = input.date ?? nowIso.slice(0, 10);
@@ -206,8 +220,9 @@ export async function createSnapshot(input: CreateSnapshotInput) {
 
   await db.insert(snapshots).values({
     id,
+    userId,
     date,
-    label: input.label ?? null,
+    label: encryptField(input.label ?? null, `${userId}:snapshots:label`),
     totalAssets,
     totalLiabilities,
     netWorth,
@@ -218,17 +233,24 @@ export async function createSnapshot(input: CreateSnapshotInput) {
   const [created] = await db
     .select()
     .from(snapshots)
-    .where(eq(snapshots.id, id))
+    .where(and(eq(snapshots.id, id), eq(snapshots.userId, userId)))
     .limit(1);
-  return created;
+  return {
+    ...created,
+    label: decryptField(created.label, `${userId}:snapshots:label`),
+  };
 }
 
-export async function updateSnapshot(id: string, patch: UpdateSnapshotInput) {
+export async function updateSnapshot(
+  userId: string,
+  id: string,
+  patch: UpdateSnapshotInput
+) {
   await ensureDbReady();
   const [existing] = await db
     .select()
     .from(snapshots)
-    .where(eq(snapshots.id, id))
+    .where(and(eq(snapshots.id, id), eq(snapshots.userId, userId)))
     .limit(1);
 
   if (!existing) {
@@ -242,31 +264,39 @@ export async function updateSnapshot(id: string, patch: UpdateSnapshotInput) {
     .update(snapshots)
     .set({
       date: patch.date ?? existing.date,
-      label: patch.label !== undefined ? patch.label : existing.label,
+      label:
+        patch.label !== undefined
+          ? encryptField(patch.label, `${userId}:snapshots:label`)
+          : existing.label,
       totalAssets: nextAssets,
       totalLiabilities: nextLiabilities,
       netWorth: nextAssets - nextLiabilities,
     })
-    .where(eq(snapshots.id, id));
+    .where(and(eq(snapshots.id, id), eq(snapshots.userId, userId)));
 
   const [updated] = await db
     .select()
     .from(snapshots)
-    .where(eq(snapshots.id, id))
+    .where(and(eq(snapshots.id, id), eq(snapshots.userId, userId)))
     .limit(1);
-  return updated;
+  return {
+    ...updated,
+    label: decryptField(updated.label, `${userId}:snapshots:label`),
+  };
 }
 
-export async function deleteSnapshot(id: string) {
+export async function deleteSnapshot(userId: string, id: string) {
   await ensureDbReady();
   const [existing] = await db
     .select()
     .from(snapshots)
-    .where(eq(snapshots.id, id))
+    .where(and(eq(snapshots.id, id), eq(snapshots.userId, userId)))
     .limit(1);
   if (!existing) {
     throw new SnapshotServiceError("Snapshot not found", 404);
   }
-  await db.delete(snapshots).where(eq(snapshots.id, id));
+  await db
+    .delete(snapshots)
+    .where(and(eq(snapshots.id, id), eq(snapshots.userId, userId)));
   return { deletedId: id };
 }

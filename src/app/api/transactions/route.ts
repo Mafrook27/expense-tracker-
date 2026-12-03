@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { createTransactionSchema } from "@/features/transactions/schemas";
 import {
   createTransaction,
   listTransactions,
   TransactionServiceError,
 } from "@/features/transactions/service";
+import { assertSameOrigin } from "@/shared/security/origin";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
+    const { user } = await requireApiAuth();
     const params = req.nextUrl.searchParams;
-    const result = await listTransactions({
+    const result = await listTransactions(user.id, {
       type: params.get("type") ?? undefined,
       category: params.get("category") ?? undefined,
       accountId: params.get("accountId") ?? undefined,
@@ -20,6 +23,8 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json(result);
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     console.error("GET /api/transactions error:", error);
     return NextResponse.json(
       { error: "Failed to fetch transactions" },
@@ -29,7 +34,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const raw = await req.json();
     const parsed = createTransactionSchema.safeParse(raw);
     if (!parsed.success) {
@@ -39,9 +49,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const created = await createTransaction(parsed.data);
+    const created = await createTransaction(user.id, parsed.data);
     return NextResponse.json({ transaction: created }, { status: 201 });
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     if (error instanceof TransactionServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }

@@ -1,3 +1,4 @@
+import { requirePageAuth } from "@/features/auth/session";
 import { LiabilitiesPageView } from "@/features/liabilities/components/liabilities-page-view";
 import { listLiabilities } from "@/features/liabilities/service";
 
@@ -8,8 +9,9 @@ export default async function LiabilitiesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const { user } = await requirePageAuth("/liabilities");
   const params = await searchParams;
-  const data = await listLiabilities();
+  const data = await listLiabilities(user.id);
 
   return (
     <LiabilitiesPageView

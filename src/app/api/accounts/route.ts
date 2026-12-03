@@ -1,21 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAccountSchema } from "@/features/accounts/schemas";
 import { createAccount, listAccounts } from "@/features/accounts/service";
+import { handleAuthError, requireApiAuth } from "@/features/auth/session";
+import { assertSameOrigin } from "@/shared/security/origin";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const result = await listAccounts();
+    const { user } = await requireApiAuth();
+    const result = await listAccounts(user.id);
     return NextResponse.json(result);
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     console.error("GET /api/accounts error:", error);
     return NextResponse.json({ error: "Failed to fetch accounts" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const raw = await req.json();
     const parsed = createAccountSchema.safeParse(raw);
     if (!parsed.success) {
@@ -24,9 +34,11 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    const created = await createAccount(parsed.data);
+    const created = await createAccount(user.id, parsed.data);
     return NextResponse.json({ account: created }, { status: 201 });
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     console.error("POST /api/accounts error:", error);
     return NextResponse.json({ error: "Failed to create account" }, { status: 500 });
   }

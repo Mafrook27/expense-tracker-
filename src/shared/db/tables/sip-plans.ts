@@ -2,6 +2,7 @@ import { real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const sipPlans = sqliteTable("sip_plans", {
   id: text("id").primaryKey(),
+  userId: text("user_id").notNull().default("usr-demo"),
   name: text("name").notNull(),
   category: text("category").notNull().default("EQUITY"),
   allocationPct: real("allocation_pct").notNull().default(0),

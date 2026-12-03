@@ -1,18 +1,29 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import {
   postRecurringRuleForMonth,
   RecurringServiceError,
 } from "@/features/recurring/service";
+import { assertSameOrigin } from "@/shared/security/origin";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(
-  _request: Request,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const { id } = await context.params;
-    const result = await postRecurringRuleForMonth(id);
+    const result = await postRecurringRuleForMonth(user.id, id);
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
+    const handled = handleAuthError(err);
+    if (handled) return handled;
     if (err instanceof RecurringServiceError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }

@@ -2,6 +2,7 @@ import { real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const goals = sqliteTable("goals", {
   id: text("id").primaryKey(),
+  userId: text("user_id").notNull().default("usr-demo"),
   name: text("name").notNull(),
   category: text("category").notNull().default("GENERAL"),
   targetAmount: real("target_amount").notNull().default(0),

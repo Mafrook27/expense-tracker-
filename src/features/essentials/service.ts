@@ -3,30 +3,46 @@ import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { assets } from "@/shared/db/tables/assets";
 import { financialProfile } from "@/shared/db/tables/financial-profile";
+import { decryptRequiredField } from "@/shared/security/crypto";
 import type { UpdateFinancialProfileInput } from "./schemas";
 import type { EssentialsHealthPayload, HealthStatus } from "./types";
 
 function estimateYearsToFi(savingsRateDecimal: number): number | null {
   if (savingsRateDecimal <= 0.01) return null;
   if (savingsRateDecimal >= 0.99) return 1;
-  // Standard 25x annual expenses rule with 5% real return
   const r = 0.05;
   const targetRatio = (25 * (1 - savingsRateDecimal)) / savingsRateDecimal;
   const years = Math.log(1 + targetRatio * r) / Math.log(1 + r);
   return Math.max(1, Math.round(years));
 }
 
-export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
+export async function getEssentialsHealth(
+  userId: string
+): Promise<EssentialsHealthPayload> {
   await ensureDbReady();
 
-  const [profileRows, accountRows, assetRows] = await Promise.all([
-    db.select().from(financialProfile).limit(1),
-    db.select().from(accounts),
-    db.select().from(assets),
+  const [profileRows, rawAccounts, rawAssets] = await Promise.all([
+    db
+      .select()
+      .from(financialProfile)
+      .where(eq(financialProfile.userId, userId))
+      .limit(1),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
+    db.select().from(assets).where(eq(assets.userId, userId)),
   ]);
 
+  const accountRows = rawAccounts.map((a) => ({
+    ...a,
+    name: decryptRequiredField(a.name, `${userId}:accounts:name`),
+  }));
+  const assetRows = rawAssets.map((a) => ({
+    ...a,
+    name: decryptRequiredField(a.name, `${userId}:assets:name`),
+    tags: decryptRequiredField(a.tags ?? "", `${userId}:assets:tags`),
+  }));
+
   const profile = profileRows[0] ?? {
-    id: "profile-default",
+    id: `profile-${userId}`,
     monthlyIncome: 0,
     monthlyExpense: 0,
     termInsuranceCover: 0,
@@ -35,7 +51,6 @@ export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
     updatedAt: new Date().toISOString(),
   };
 
-  // Emergency Fund
   const emergencyAccounts = accountRows.filter(
     (a) => a.isEmergency && a.balance > 0
   );
@@ -60,7 +75,6 @@ export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
   const emergencyPoints =
     runwayMonths >= 6 ? 2.5 : runwayMonths >= 3 ? 1.8 : Math.min(1.5, runwayMonths * 0.5);
 
-  // Savings Rate
   const monthlySavings = Math.max(0, profile.monthlyIncome - profile.monthlyExpense);
   const ratePct =
     profile.monthlyIncome > 0
@@ -72,7 +86,6 @@ export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
     ratePct >= 30 ? 2.5 : ratePct >= 15 ? 1.8 : Math.min(1.4, (ratePct / 15) * 1.4);
   const yearsToFi = estimateYearsToFi(ratePct / 100);
 
-  // Term Insurance (benchmark: 12x annual income if dependents > 0 else 5x)
   const multiplier = profile.dependents > 0 ? 12 : 5;
   const recommendedTerm =
     profile.monthlyIncome > 0
@@ -84,7 +97,6 @@ export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
     termRatio >= 85 ? "Strong" : termRatio >= 40 ? "OK" : "Risky";
   const termPoints = Number(((termRatio / 100) * 2.5).toFixed(2));
 
-  // Health Insurance (benchmark: 5L base + 2.5L per dependent)
   const recommendedHealth = 500000 + profile.dependents * 250000;
   const healthRatio =
     recommendedHealth > 0
@@ -139,14 +151,22 @@ export async function getEssentialsHealth(): Promise<EssentialsHealthPayload> {
   };
 }
 
-export async function updateFinancialProfile(input: UpdateFinancialProfileInput) {
+export async function updateFinancialProfile(
+  userId: string,
+  input: UpdateFinancialProfileInput
+) {
   await ensureDbReady();
-  const existing = await db.select().from(financialProfile).limit(1);
+  const existing = await db
+    .select()
+    .from(financialProfile)
+    .where(eq(financialProfile.userId, userId))
+    .limit(1);
   const nowIso = new Date().toISOString();
 
   if (existing.length === 0) {
     await db.insert(financialProfile).values({
-      id: "profile-default",
+      id: `profile-${userId}`,
+      userId,
       ...input,
       updatedAt: nowIso,
     });
@@ -157,5 +177,5 @@ export async function updateFinancialProfile(input: UpdateFinancialProfileInput)
       .where(eq(financialProfile.id, existing[0].id));
   }
 
-  return getEssentialsHealth();
+  return getEssentialsHealth(userId);
 }

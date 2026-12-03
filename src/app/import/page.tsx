@@ -1,5 +1,6 @@
 import { listAccounts } from "@/features/accounts/service";
 import { listAssets } from "@/features/assets/service";
+import { requirePageAuth } from "@/features/auth/session";
 import { ImportPageView } from "@/features/import/components/import-page-view";
 
 export const dynamic = "force-dynamic";
@@ -9,10 +10,11 @@ export default async function ImportPage({
 }: {
   searchParams: Promise<{ accountId?: string; tab?: string }>;
 }) {
+  const { user } = await requirePageAuth("/import");
   const params = await searchParams;
   const [{ accounts }, { assets }] = await Promise.all([
-    listAccounts(),
-    listAssets(),
+    listAccounts(user.id),
+    listAssets(user.id),
   ]);
 
   return (

@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { createLiabilitySchema } from "@/features/liabilities/schemas";
 import { createLiability, listLiabilities } from "@/features/liabilities/service";
+import { assertSameOrigin } from "@/shared/security/origin";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const result = await listLiabilities();
+    const { user } = await requireApiAuth();
+    const result = await listLiabilities(user.id);
     return NextResponse.json(result);
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     console.error("GET /api/liabilities error:", error);
     return NextResponse.json(
       { error: "Failed to fetch liabilities" },
@@ -18,7 +23,12 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const raw = await req.json();
     const parsed = createLiabilitySchema.safeParse(raw);
     if (!parsed.success) {
@@ -27,9 +37,11 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    const created = await createLiability(parsed.data);
+    const created = await createLiability(user.id, parsed.data);
     return NextResponse.json({ liability: created }, { status: 201 });
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     console.error("POST /api/liabilities error:", error);
     return NextResponse.json(
       { error: "Failed to create liability" },

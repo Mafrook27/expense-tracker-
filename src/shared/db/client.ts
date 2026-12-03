@@ -50,6 +50,13 @@ export const db = drizzle(client, { schema });
 
 let initPromise: Promise<void> | null = null;
 
+async function hasColumn(table: string, column: string): Promise<boolean> {
+  const info = await client.execute(`PRAGMA table_info(${table})`);
+  return info.rows.some(
+    (r) => String((r as Record<string, unknown>).name ?? "") === column
+  );
+}
+
 async function ensureColumns(
   table: string,
   requiredColumns: { name: string; alterSql: string }[]
@@ -65,11 +72,90 @@ async function ensureColumns(
   }
 }
 
+async function migrateCompositeTablesIfNeeded() {
+  if (!(await hasColumn("budgets", "user_id"))) {
+    await client.executeMultiple(`
+      CREATE TABLE budgets_v2 (
+        user_id TEXT NOT NULL DEFAULT 'usr-demo',
+        category TEXT NOT NULL,
+        monthly_limit REAL NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, category)
+      );
+      INSERT INTO budgets_v2 (user_id, category, monthly_limit, updated_at)
+      SELECT 'usr-demo', category, monthly_limit, updated_at FROM budgets;
+      DROP TABLE budgets;
+      ALTER TABLE budgets_v2 RENAME TO budgets;
+    `);
+  }
+
+  if (!(await hasColumn("allocation_targets", "user_id"))) {
+    await client.executeMultiple(`
+      CREATE TABLE allocation_targets_v2 (
+        user_id TEXT NOT NULL DEFAULT 'usr-demo',
+        category TEXT NOT NULL,
+        target_pct REAL NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, category)
+      );
+      INSERT INTO allocation_targets_v2 (user_id, category, target_pct, updated_at)
+      SELECT 'usr-demo', category, target_pct, updated_at FROM allocation_targets;
+      DROP TABLE allocation_targets;
+      ALTER TABLE allocation_targets_v2 RENAME TO allocation_targets;
+    `);
+  }
+}
+
 async function bootstrapSchemaAndSeed() {
   await client.executeMultiple(`
     PRAGMA foreign_keys = ON;
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      avatar_url TEXT,
+      password_hash TEXT,
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      pin_hash TEXT,
+      pin_length INTEGER NOT NULL DEFAULT 6,
+      pin_failed_attempts INTEGER NOT NULL DEFAULT 0,
+      pin_locked_until TEXT,
+      pin_idle_minutes INTEGER NOT NULL DEFAULT 15,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS oauth_accounts (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider TEXT NOT NULL,
+      provider_account_id TEXT NOT NULL,
+      email TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE(provider, provider_account_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_oauth_accounts_user ON oauth_accounts(user_id);
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      user_agent TEXT,
+      ip_address TEXT,
+      auth_method TEXT NOT NULL DEFAULT 'password',
+      pin_verified_at TEXT,
+      last_active_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+      key TEXT PRIMARY KEY NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      reset_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       name TEXT NOT NULL,
       type TEXT NOT NULL,
       group_type TEXT NOT NULL DEFAULT 'BANK',
@@ -85,6 +171,7 @@ async function bootstrapSchemaAndSeed() {
     );
     CREATE TABLE IF NOT EXISTS transactions (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       type TEXT NOT NULL,
       category TEXT NOT NULL,
@@ -93,6 +180,7 @@ async function bootstrapSchemaAndSeed() {
       currency TEXT NOT NULL DEFAULT 'INR',
       date TEXT NOT NULL,
       is_recurring INTEGER NOT NULL DEFAULT 0,
+      tags TEXT NOT NULL DEFAULT '',
       notes TEXT,
       created_at TEXT NOT NULL
     );
@@ -100,6 +188,7 @@ async function bootstrapSchemaAndSeed() {
     CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type);
     CREATE TABLE IF NOT EXISTS assets (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       name TEXT NOT NULL,
       category TEXT NOT NULL,
       sub_type TEXT NOT NULL,
@@ -108,11 +197,13 @@ async function bootstrapSchemaAndSeed() {
       currency TEXT NOT NULL DEFAULT 'INR',
       geography TEXT NOT NULL DEFAULT 'India',
       institution TEXT,
+      account_id TEXT,
       tags TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS liabilities (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       name TEXT NOT NULL,
       type TEXT NOT NULL,
       principal_amount REAL NOT NULL DEFAULT 0,
@@ -124,6 +215,7 @@ async function bootstrapSchemaAndSeed() {
     );
     CREATE TABLE IF NOT EXISTS snapshots (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       date TEXT NOT NULL,
       label TEXT,
       total_assets REAL NOT NULL,
@@ -134,6 +226,7 @@ async function bootstrapSchemaAndSeed() {
     );
     CREATE TABLE IF NOT EXISTS financial_profile (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       monthly_income REAL NOT NULL DEFAULT 170000,
       monthly_expense REAL NOT NULL DEFAULT 45000,
       term_insurance_cover REAL NOT NULL DEFAULT 0,
@@ -142,12 +235,15 @@ async function bootstrapSchemaAndSeed() {
       updated_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS allocation_targets (
-      category TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
+      category TEXT NOT NULL,
       target_pct REAL NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, category)
     );
     CREATE TABLE IF NOT EXISTS sip_plans (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       name TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'EQUITY',
       allocation_pct REAL NOT NULL DEFAULT 0,
@@ -156,12 +252,15 @@ async function bootstrapSchemaAndSeed() {
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS budgets (
-      category TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
+      category TEXT NOT NULL,
       monthly_limit REAL NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, category)
     );
     CREATE TABLE IF NOT EXISTS recurring_rules (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       type TEXT NOT NULL,
       category TEXT NOT NULL,
@@ -174,6 +273,7 @@ async function bootstrapSchemaAndSeed() {
     );
     CREATE TABLE IF NOT EXISTS goals (
       id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL DEFAULT 'usr-demo',
       name TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'GENERAL',
       target_amount REAL NOT NULL DEFAULT 0,
@@ -186,6 +286,10 @@ async function bootstrapSchemaAndSeed() {
   `);
 
   await ensureColumns("accounts", [
+    {
+      name: "user_id",
+      alterSql: "ALTER TABLE accounts ADD COLUMN user_id TEXT NOT NULL DEFAULT 'usr-demo'",
+    },
     {
       name: "group_type",
       alterSql: "ALTER TABLE accounts ADD COLUMN group_type TEXT NOT NULL DEFAULT 'BANK'",
@@ -215,6 +319,10 @@ async function bootstrapSchemaAndSeed() {
 
   await ensureColumns("assets", [
     {
+      name: "user_id",
+      alterSql: "ALTER TABLE assets ADD COLUMN user_id TEXT NOT NULL DEFAULT 'usr-demo'",
+    },
+    {
       name: "tags",
       alterSql: "ALTER TABLE assets ADD COLUMN tags TEXT NOT NULL DEFAULT ''",
     },
@@ -226,10 +334,47 @@ async function bootstrapSchemaAndSeed() {
 
   await ensureColumns("transactions", [
     {
+      name: "user_id",
+      alterSql: "ALTER TABLE transactions ADD COLUMN user_id TEXT NOT NULL DEFAULT 'usr-demo'",
+    },
+    {
       name: "tags",
       alterSql: "ALTER TABLE transactions ADD COLUMN tags TEXT NOT NULL DEFAULT ''",
     },
   ]);
+
+  const tenantTables = [
+    "liabilities",
+    "snapshots",
+    "financial_profile",
+    "sip_plans",
+    "recurring_rules",
+    "goals",
+  ];
+  for (const tbl of tenantTables) {
+    await ensureColumns(tbl, [
+      {
+        name: "user_id",
+        alterSql: `ALTER TABLE ${tbl} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'usr-demo'`,
+      },
+    ]);
+  }
+
+  await migrateCompositeTablesIfNeeded();
+
+  await client.executeMultiple(`
+    CREATE INDEX IF NOT EXISTS idx_accounts_user_id ON accounts(user_id);
+    CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_assets_user_id ON assets(user_id);
+    CREATE INDEX IF NOT EXISTS idx_liabilities_user_id ON liabilities(user_id);
+    CREATE INDEX IF NOT EXISTS idx_snapshots_user_id ON snapshots(user_id);
+    CREATE INDEX IF NOT EXISTS idx_financial_profile_user_id ON financial_profile(user_id);
+    CREATE INDEX IF NOT EXISTS idx_sip_plans_user_id ON sip_plans(user_id);
+    CREATE INDEX IF NOT EXISTS idx_recurring_rules_user_id ON recurring_rules(user_id);
+    CREATE INDEX IF NOT EXISTS idx_goals_user_id ON goals(user_id);
+    CREATE INDEX IF NOT EXISTS idx_budgets_user_id ON budgets(user_id);
+    CREATE INDEX IF NOT EXISTS idx_allocation_targets_user_id ON allocation_targets(user_id);
+  `);
 
   if (!isProductionApp) {
     await seedDatabaseIfEmpty(db);

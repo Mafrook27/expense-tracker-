@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleAuthError, requireApiAuth } from "@/features/auth/session";
 import { updateTransactionSchema } from "@/features/transactions/schemas";
 import {
   deleteTransaction,
   TransactionServiceError,
   updateTransaction,
 } from "@/features/transactions/service";
+import { assertSameOrigin } from "@/shared/security/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,12 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const { id } = await context.params;
     const raw = await req.json();
     const parsed = updateTransactionSchema.safeParse(raw);
@@ -23,9 +30,11 @@ export async function PATCH(
       );
     }
 
-    const updated = await updateTransaction(id, parsed.data);
+    const updated = await updateTransaction(user.id, id, parsed.data);
     return NextResponse.json({ transaction: updated });
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     if (error instanceof TransactionServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
@@ -38,14 +47,21 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const { id } = await context.params;
-    const result = await deleteTransaction(id);
+    const result = await deleteTransaction(user.id, id);
     return NextResponse.json(result);
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     if (error instanceof TransactionServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }

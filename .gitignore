@@ -2,14 +2,8 @@ node_modules/
 .next/
 out/
 data/*.db*
-.env
-.env.local
-.env.production
-.env.staging
-.env.*.local
+.env*
 !.env.example
 *.tsbuildinfo
 .vercel/
 npm-debug.log*
-
-.vercel

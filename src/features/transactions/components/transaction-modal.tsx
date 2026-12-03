@@ -5,10 +5,9 @@ import { ChevronDown, ChevronRight, Repeat, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   CATEGORY_META,
-  formatMoney,
   type TransactionType,
 } from "@/shared/lib/format";
-import { usePreferences } from "@/shared/providers/preferences-provider";
+import { AccountQuickSelect } from "@/features/accounts/components/account-quick-select";
 import {
   CategoryIconBadge,
   CategoryPickerModal,
@@ -95,10 +94,6 @@ function TransactionModalForm({
   editing,
   onSaved,
 }: TransactionModalProps) {
-  const {
-    state: { currency, numberMode, privacyMode },
-  } = usePreferences();
-
   const defaultType = editing?.type ?? initialType;
   const defaultCats = categoriesForType(defaultType);
   const amountInputRef = useRef<HTMLInputElement>(null);
@@ -108,6 +103,7 @@ function TransactionModalForm({
     editing?.category ?? defaultCats[0]?.key ?? "OTHER"
   );
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [accountId, setAccountId] = useState(
     editing?.accountId ?? accounts[0]?.id ?? ""
   );
@@ -115,9 +111,10 @@ function TransactionModalForm({
   const [description, setDescription] = useState(editing?.description ?? "");
   const [date, setDate] = useState(editing?.date ?? isoDaysAgo(0));
   const [isRecurring, setIsRecurring] = useState(editing?.isRecurring ?? false);
+  const [tags, setTags] = useState(editing?.tags ?? "");
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [detailsOpen, setDetailsOpen] = useState(
-    Boolean(editing?.notes || editing?.isRecurring)
+    Boolean(editing?.notes || editing?.isRecurring || editing?.tags)
   );
   const [submittingMode, setSubmittingMode] = useState<"close" | "another" | null>(
     null
@@ -125,11 +122,11 @@ function TransactionModalForm({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !categoryModalOpen) onClose();
+      if (e.key === "Escape" && !categoryModalOpen && !accountModalOpen) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, categoryModalOpen]);
+  }, [onClose, categoryModalOpen, accountModalOpen]);
 
   const typeMeta = TYPES.find((t) => t.value === type) ?? TYPES[0];
   const validCats = useMemo(() => categoriesForType(type), [type]);
@@ -159,8 +156,9 @@ function TransactionModalForm({
       amountInputRef.current?.focus();
       return;
     }
-    if (!accountId) {
-      toast.error("Select an account");
+    const effectiveAccountId = accountId || accounts[0]?.id || "";
+    if (!effectiveAccountId) {
+      toast.error("Add or select an account first");
       return;
     }
     if (!description.trim()) {
@@ -171,7 +169,7 @@ function TransactionModalForm({
     setSubmittingMode(addAnother ? "another" : "close");
     try {
       const payload = {
-        accountId,
+        accountId: effectiveAccountId,
         type,
         category,
         description: description.trim(),
@@ -179,6 +177,7 @@ function TransactionModalForm({
         currency: "INR",
         date,
         isRecurring,
+        tags: tags.trim(),
         notes: notes.trim() ? notes.trim() : null,
       };
 
@@ -207,6 +206,7 @@ function TransactionModalForm({
       if (addAnother && !editing) {
         setAmount("");
         setDescription("");
+        setTags("");
         setNotes("");
         setTimeout(() => amountInputRef.current?.focus(), 20);
       } else {
@@ -223,7 +223,9 @@ function TransactionModalForm({
     <>
       <div
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget && !categoryModalOpen) onClose();
+          if (e.target === e.currentTarget && !categoryModalOpen && !accountModalOpen) {
+            onClose();
+          }
         }}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]"
         role="dialog"
@@ -363,26 +365,13 @@ function TransactionModalForm({
 
             {/* Account + Date */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-[var(--muted-foreground)]">
-                Account
-                <select
-                  value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-xs font-medium text-[var(--foreground)] outline-none transition-colors focus:border-[var(--ring)]"
-                >
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} (
-                      {formatMoney(acc.balance, {
-                        currency,
-                        mode: numberMode,
-                        masked: privacyMode,
-                      })}
-                      )
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <AccountQuickSelect
+                accounts={accounts}
+                value={accountId}
+                onChange={setAccountId}
+                onAccountCreated={() => onSaved()}
+                onModalOpenChange={setAccountModalOpen}
+              />
 
               <div>
                 <div className="flex items-center justify-between">
@@ -433,7 +422,7 @@ function TransactionModalForm({
                 className="flex w-full items-center justify-between px-3.5 py-2 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               >
                 <span>
-                  {detailsOpen ? "Optional details" : "+ Add note or recurring schedule"}
+                  {detailsOpen ? "Optional details" : "+ Add note, tags or recurring"}
                 </span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform duration-150 ${
@@ -444,6 +433,16 @@ function TransactionModalForm({
 
               {detailsOpen ? (
                 <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3">
+                  <input
+                    type="text"
+                    maxLength={160}
+                    aria-label="Tags"
+                    placeholder="Tags (comma separated, e.g., tax-deductible, work)"
+                    value={tags}
+                    onChange={(e) => setTags(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--input)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+                  />
+
                   <input
                     type="text"
                     maxLength={400}

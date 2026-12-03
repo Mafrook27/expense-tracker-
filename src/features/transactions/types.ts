@@ -18,6 +18,7 @@ export interface EditableTransaction {
   currency: string;
   date: string;
   isRecurring: boolean;
+  tags: string;
   notes: string | null;
 }
 

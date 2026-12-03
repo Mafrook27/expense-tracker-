@@ -5,6 +5,8 @@ import {
   deleteAsset,
   updateAsset,
 } from "@/features/assets/service";
+import { handleAuthError, requireApiAuth } from "@/features/auth/session";
+import { assertSameOrigin } from "@/shared/security/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,12 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const { id } = await context.params;
     const raw = await req.json();
     const parsed = updateAssetSchema.safeParse(raw);
@@ -22,9 +29,11 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    const updated = await updateAsset(id, parsed.data);
+    const updated = await updateAsset(user.id, id, parsed.data);
     return NextResponse.json({ asset: updated });
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     if (error instanceof AssetServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
@@ -34,14 +43,21 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
+    const { user } = await requireApiAuth();
     const { id } = await context.params;
-    const result = await deleteAsset(id);
+    const result = await deleteAsset(user.id, id);
     return NextResponse.json(result);
   } catch (error) {
+    const handled = handleAuthError(error);
+    if (handled) return handled;
     if (error instanceof AssetServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }

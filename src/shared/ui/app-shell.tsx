@@ -52,9 +52,12 @@ import {
   type SidebarNavItem,
   type SidebarToolLink,
 } from "@/shared/config/navigation";
+import { useAuth } from "@/shared/providers/auth-provider";
 import { usePreferences } from "@/shared/providers/preferences-provider";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 import { SwapIcon } from "@/shared/ui/swap-icon";
+import { SecurityModal } from "@/features/auth/components/security-modal";
+import { KeyRound, Lock, LogOut, ShieldCheck } from "lucide-react";
 
 export type QuickAddKind =
   | "expense"
@@ -156,20 +159,35 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [railTooltip, setRailTooltip] = useState<FloatingTooltipState | null>(null);
 
   const addMenuRef = useRef<HTMLDivElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  const {
+    state: { user },
+    actions: { lockVault, logout },
+  } = useAuth();
 
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
       if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) {
         setAddMenuOpen(false);
       }
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setAddMenuOpen(false);
+        setAccountMenuOpen(false);
         setRailTooltip(null);
         return;
       }
@@ -260,7 +278,11 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
     }
     setResetting(true);
     try {
-      const res = await fetch("/api/seed", { method: "DELETE" });
+      const res = await fetch("/api/seed", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "CLEAR_MY_DATA" }),
+      });
       if (!res.ok) throw new Error("Clear failed");
       toast.success("All data cleared");
       triggerRefresh();
@@ -713,20 +735,110 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               ))}
             </select>
 
-            <div className="group hidden h-8 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] pr-3 pl-1 sm:inline-flex">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)]">
-                <SwapIcon
-                  outline={HiOutlineUser}
-                  solid={HiUser}
-                  className="h-3.5 w-3.5"
-                />
-              </span>
-              <span className="text-xs font-medium text-[var(--foreground)]">
-                Workspace
-              </span>
+            <div ref={accountMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                aria-expanded={accountMenuOpen}
+                aria-label="Account & vault security menu"
+                className="group inline-flex h-8 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] pr-2.5 pl-1 transition-colors hover:bg-[var(--secondary)]"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-semibold text-[var(--accent-foreground)]">
+                  {user?.name ? (
+                    user.name.slice(0, 1).toUpperCase()
+                  ) : (
+                    <SwapIcon
+                      outline={HiOutlineUser}
+                      solid={HiUser}
+                      className="h-3.5 w-3.5"
+                    />
+                  )}
+                </span>
+                <span className="hidden max-w-[110px] truncate text-xs font-medium text-[var(--foreground)] sm:inline">
+                  {user?.name ?? "Vault"}
+                </span>
+              </button>
+
+              {accountMenuOpen ? (
+                <div
+                  role="menu"
+                  className="surface-clay absolute right-0 z-50 mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--popover)] p-2 shadow-xl"
+                >
+                  <div className="border-b border-[var(--border)] px-2.5 py-2">
+                    <p className="truncate text-xs font-semibold text-[var(--foreground)]">
+                      {user?.name ?? "Outlay Vault"}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--muted-foreground)]">
+                      {user?.email ?? "Authenticated session"}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-foreground)]">
+                        <ShieldCheck className="h-3 w-3" />
+                        AES-256-GCM
+                      </span>
+                      {user?.hasPin ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--secondary)] px-2 py-0.5 text-[10px] font-medium text-[var(--foreground)]">
+                          <KeyRound className="h-3 w-3 text-[var(--primary)]" />
+                          PIN Active
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="mt-1.5 space-y-0.5">
+                    {user?.hasPin ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          void lockVault();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
+                      >
+                        <Lock className="h-3.5 w-3.5 text-[var(--primary)]" />
+                        Lock Vault Now
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setSecurityModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5 text-[var(--terracotta)]" />
+                      {user?.hasPin
+                        ? "Security, PIN & Devices"
+                        : "Set Up Quick-Unlock PIN"}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        void logout(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[var(--destructive)] transition-colors hover:bg-[var(--secondary)]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         </header>
+
+        <SecurityModal
+          open={securityModalOpen}
+          onClose={() => setSecurityModalOpen(false)}
+        />
 
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
           <main className="animate-page-enter mx-auto w-full max-w-6xl px-4 py-7 sm:px-8">

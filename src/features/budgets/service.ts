@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { budgets } from "@/shared/db/tables/budgets";
 import { transactions } from "@/shared/db/tables/transactions";
@@ -18,7 +18,10 @@ function computeBudgetStatus(spent: number, limit: number): BudgetHealthStatus {
   return "ON_TRACK";
 }
 
-export async function getBudgetsOverview(monthParam?: string): Promise<BudgetsPayload> {
+export async function getBudgetsOverview(
+  userId: string,
+  monthParam?: string
+): Promise<BudgetsPayload> {
   await ensureDbReady();
 
   const currentMonth = new Date().toISOString().slice(0, 7);
@@ -26,8 +29,8 @@ export async function getBudgetsOverview(monthParam?: string): Promise<BudgetsPa
     monthParam && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : currentMonth;
 
   const [budgetRows, txRows] = await Promise.all([
-    db.select().from(budgets),
-    db.select().from(transactions),
+    db.select().from(budgets).where(eq(budgets.userId, userId)),
+    db.select().from(transactions).where(eq(transactions.userId, userId)),
   ]);
 
   const months = new Set<string>([currentMonth, selectedMonth]);
@@ -107,19 +110,24 @@ export async function getBudgetsOverview(monthParam?: string): Promise<BudgetsPa
   };
 }
 
-export async function upsertBudget(category: string, monthlyLimit: number) {
+export async function upsertBudget(
+  userId: string,
+  category: string,
+  monthlyLimit: number
+) {
   await ensureDbReady();
   const nowIso = new Date().toISOString();
 
   await db
     .insert(budgets)
     .values({
+      userId,
       category,
       monthlyLimit,
       updatedAt: nowIso,
     })
     .onConflictDoUpdate({
-      target: budgets.category,
+      target: [budgets.userId, budgets.category],
       set: {
         monthlyLimit,
         updatedAt: nowIso,
@@ -127,7 +135,9 @@ export async function upsertBudget(category: string, monthlyLimit: number) {
     });
 }
 
-export async function deleteBudget(category: string) {
+export async function deleteBudget(userId: string, category: string) {
   await ensureDbReady();
-  await db.delete(budgets).where(eq(budgets.category, category));
+  await db
+    .delete(budgets)
+    .where(and(eq(budgets.userId, userId), eq(budgets.category, category)));
 }

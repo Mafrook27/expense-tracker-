@@ -1,8 +1,9 @@
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { accounts } from "@/shared/db/tables/accounts";
 import { transactions } from "@/shared/db/tables/transactions";
 import { getCategoryColor, getCategoryLabel } from "@/shared/lib/format";
+import { decryptRequiredField } from "@/shared/security/crypto";
 import type {
   CategorySpendInsight,
   MoneyInsightsPayload,
@@ -30,15 +31,26 @@ function recentSixMonths(): string[] {
   return list;
 }
 
-export async function getMoneyInsights(): Promise<MoneyInsightsPayload> {
+export async function getMoneyInsights(
+  userId: string
+): Promise<MoneyInsightsPayload> {
   await ensureDbReady();
 
   const [txRows, accountRows] = await Promise.all([
-    db.select().from(transactions).orderBy(desc(transactions.date)),
-    db.select().from(accounts),
+    db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.userId, userId))
+      .orderBy(desc(transactions.date)),
+    db.select().from(accounts).where(eq(accounts.userId, userId)),
   ]);
 
-  const accountNameMap = new Map(accountRows.map((a) => [a.id, a.name]));
+  const accountNameMap = new Map(
+    accountRows.map((a) => [
+      a.id,
+      decryptRequiredField(a.name, `${userId}:accounts:name`),
+    ])
+  );
   const months = recentSixMonths();
   const monthSet = new Set(months);
 
@@ -128,7 +140,10 @@ export async function getMoneyInsights(): Promise<MoneyInsightsPayload> {
     .slice(0, 6)
     .map((tx) => ({
       id: tx.id,
-      description: tx.description,
+      description: decryptRequiredField(
+        tx.description,
+        `${userId}:transactions:description`
+      ),
       category: tx.category,
       accountName: accountNameMap.get(tx.accountId) ?? "Account",
       date: tx.date,

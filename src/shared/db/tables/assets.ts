@@ -2,6 +2,7 @@ import { real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const assets = sqliteTable("assets", {
   id: text("id").primaryKey(),
+  userId: text("user_id").notNull().default("usr-demo"),
   name: text("name").notNull(),
   category: text("category").notNull(), // REAL_ESTATE | EQUITY | DEBT | COMMODITIES | CASH_SAVINGS | CRYPTO | OTHER
   subType: text("sub_type").notNull(),

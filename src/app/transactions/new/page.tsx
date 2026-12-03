@@ -1,4 +1,5 @@
 import { listAccounts } from "@/features/accounts/service";
+import { requirePageAuth } from "@/features/auth/session";
 import { AddTransactionPageView } from "@/features/transactions/components/add-transaction-page-view";
 import type { TransactionType } from "@/shared/lib/format";
 
@@ -9,8 +10,9 @@ export default async function NewTransactionPage({
 }: {
   searchParams: Promise<{ type?: string; accountId?: string }>;
 }) {
+  const { user } = await requirePageAuth("/transactions/new");
   const params = await searchParams;
-  const { accounts } = await listAccounts();
+  const { accounts } = await listAccounts(user.id);
   const initialType: TransactionType =
     params.type === "INCOME" ? "INCOME" : "EXPENSE";
 

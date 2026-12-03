@@ -1,6 +1,7 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/shared/db/client";
 import { liabilities } from "@/shared/db/tables/liabilities";
+import { decryptRequiredField, encryptRequiredField } from "@/shared/security/crypto";
 import type { CreateLiabilityInput, UpdateLiabilityInput } from "./schemas";
 import type { LiabilityItem, LiabilityType, ListLiabilitiesResult } from "./types";
 
@@ -13,7 +14,10 @@ export class LiabilityServiceError extends Error {
   }
 }
 
-function enrichLiability(row: typeof liabilities.$inferSelect): LiabilityItem {
+function enrichLiability(
+  userId: string,
+  row: typeof liabilities.$inferSelect
+): LiabilityItem {
   const paidOffPct =
     row.principalAmount > 0
       ? Math.max(
@@ -26,7 +30,7 @@ function enrichLiability(row: typeof liabilities.$inferSelect): LiabilityItem {
       : 0;
   return {
     id: row.id,
-    name: row.name,
+    name: decryptRequiredField(row.name, `${userId}:liabilities:name`),
     type: row.type as LiabilityType,
     principalAmount: row.principalAmount,
     outstandingBalance: row.outstandingBalance,
@@ -38,14 +42,15 @@ function enrichLiability(row: typeof liabilities.$inferSelect): LiabilityItem {
   };
 }
 
-export async function listLiabilities(): Promise<ListLiabilitiesResult> {
+export async function listLiabilities(userId: string): Promise<ListLiabilitiesResult> {
   await ensureDbReady();
   const rows = await db
     .select()
     .from(liabilities)
+    .where(eq(liabilities.userId, userId))
     .orderBy(desc(liabilities.outstandingBalance));
 
-  const items = rows.map(enrichLiability);
+  const items = rows.map((r) => enrichLiability(userId, r));
   const totalPrincipal = items.reduce((s, l) => s + l.principalAmount, 0);
   const totalOutstanding = items.reduce((s, l) => s + l.outstandingBalance, 0);
   const totalMonthlyEmi = items.reduce((s, l) => s + l.emiAmount, 0);
@@ -73,14 +78,18 @@ export async function listLiabilities(): Promise<ListLiabilitiesResult> {
   };
 }
 
-export async function createLiability(data: CreateLiabilityInput): Promise<LiabilityItem> {
+export async function createLiability(
+  userId: string,
+  data: CreateLiabilityInput
+): Promise<LiabilityItem> {
   await ensureDbReady();
   const id = `lia-${crypto.randomUUID().slice(0, 8)}`;
   const nowIso = new Date().toISOString();
 
   await db.insert(liabilities).values({
     id,
-    name: data.name,
+    userId,
+    name: encryptRequiredField(data.name, `${userId}:liabilities:name`),
     type: data.type,
     principalAmount: data.principalAmount,
     outstandingBalance: data.outstandingBalance,
@@ -93,12 +102,13 @@ export async function createLiability(data: CreateLiabilityInput): Promise<Liabi
   const [created] = await db
     .select()
     .from(liabilities)
-    .where(eq(liabilities.id, id))
+    .where(and(eq(liabilities.id, id), eq(liabilities.userId, userId)))
     .limit(1);
-  return enrichLiability(created);
+  return enrichLiability(userId, created);
 }
 
 export async function updateLiability(
+  userId: string,
   id: string,
   patch: UpdateLiabilityInput
 ): Promise<LiabilityItem> {
@@ -106,7 +116,7 @@ export async function updateLiability(
   const [existing] = await db
     .select()
     .from(liabilities)
-    .where(eq(liabilities.id, id))
+    .where(and(eq(liabilities.id, id), eq(liabilities.userId, userId)))
     .limit(1);
   if (!existing) {
     throw new LiabilityServiceError("Liability not found", 404);
@@ -115,7 +125,10 @@ export async function updateLiability(
   await db
     .update(liabilities)
     .set({
-      name: patch.name ?? existing.name,
+      name:
+        patch.name !== undefined
+          ? encryptRequiredField(patch.name, `${userId}:liabilities:name`)
+          : existing.name,
       type: patch.type ?? existing.type,
       principalAmount: patch.principalAmount ?? existing.principalAmount,
       outstandingBalance: patch.outstandingBalance ?? existing.outstandingBalance,
@@ -124,26 +137,28 @@ export async function updateLiability(
       currency: patch.currency ?? existing.currency,
       updatedAt: new Date().toISOString(),
     })
-    .where(eq(liabilities.id, id));
+    .where(and(eq(liabilities.id, id), eq(liabilities.userId, userId)));
 
   const [updated] = await db
     .select()
     .from(liabilities)
-    .where(eq(liabilities.id, id))
+    .where(and(eq(liabilities.id, id), eq(liabilities.userId, userId)))
     .limit(1);
-  return enrichLiability(updated);
+  return enrichLiability(userId, updated);
 }
 
-export async function deleteLiability(id: string) {
+export async function deleteLiability(userId: string, id: string) {
   await ensureDbReady();
   const [existing] = await db
     .select()
     .from(liabilities)
-    .where(eq(liabilities.id, id))
+    .where(and(eq(liabilities.id, id), eq(liabilities.userId, userId)))
     .limit(1);
   if (!existing) {
     throw new LiabilityServiceError("Liability not found", 404);
   }
-  await db.delete(liabilities).where(eq(liabilities.id, id));
+  await db
+    .delete(liabilities)
+    .where(and(eq(liabilities.id, id), eq(liabilities.userId, userId)));
   return { deletedId: id };
 }

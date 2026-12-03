@@ -2,6 +2,7 @@ import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const accounts = sqliteTable("accounts", {
   id: text("id").primaryKey(),
+  userId: text("user_id").notNull().default("usr-demo"),
   name: text("name").notNull(),
   type: text("type").notNull(), // SAVINGS | CHECKING | CREDIT_CARD | CASH | BROKER
   groupType: text("group_type").notNull().default("BANK"), // BANK | BROKER | CREDIT_CARD | CASH

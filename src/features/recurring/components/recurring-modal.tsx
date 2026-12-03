@@ -5,10 +5,9 @@ import { ChevronRight, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   CATEGORY_META,
-  formatMoney,
   type TransactionType,
 } from "@/shared/lib/format";
-import { usePreferences } from "@/shared/providers/preferences-provider";
+import { AccountQuickSelect } from "@/features/accounts/components/account-quick-select";
 import {
   CategoryIconBadge,
   CategoryPickerModal,
@@ -49,10 +48,6 @@ function RecurringModalForm({
   editing,
   onSaved,
 }: RecurringModalProps) {
-  const {
-    state: { currency, numberMode, privacyMode },
-  } = usePreferences();
-
   const amountRef = useRef<HTMLInputElement>(null);
   const initialType = editing?.type ?? "EXPENSE";
   const initialCats = categoriesForType(initialType);
@@ -70,6 +65,7 @@ function RecurringModalForm({
     editing ? String(editing.dayOfMonth) : "5"
   );
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const validCats = useMemo(() => categoriesForType(type), [type]);
@@ -82,11 +78,11 @@ function RecurringModalForm({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !pickerOpen) onClose();
+      if (e.key === "Escape" && !pickerOpen && !accountModalOpen) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, pickerOpen]);
+  }, [onClose, pickerOpen, accountModalOpen]);
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
@@ -105,8 +101,9 @@ function RecurringModalForm({
       amountRef.current?.focus();
       return;
     }
-    if (!accountId) {
-      toast.error("Select an account");
+    const effectiveAccountId = accountId || accounts[0]?.id || "";
+    if (!effectiveAccountId) {
+      toast.error("Add or select an account first");
       return;
     }
     if (!description.trim()) {
@@ -117,7 +114,7 @@ function RecurringModalForm({
     setSubmitting(true);
     try {
       const payload = {
-        accountId,
+        accountId: effectiveAccountId,
         type,
         category,
         description: description.trim(),
@@ -151,7 +148,9 @@ function RecurringModalForm({
     <>
       <div
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget && !pickerOpen) onClose();
+          if (e.target === e.currentTarget && !pickerOpen && !accountModalOpen) {
+            onClose();
+          }
         }}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]"
         role="dialog"
@@ -275,26 +274,13 @@ function RecurringModalForm({
             </label>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-[var(--muted-foreground)]">
-                Account
-                <select
-                  value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[var(--input)] bg-[var(--background)] px-3 py-2.5 text-xs font-medium text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
-                >
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} (
-                      {formatMoney(acc.balance, {
-                        currency,
-                        mode: numberMode,
-                        masked: privacyMode,
-                      })}
-                      )
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <AccountQuickSelect
+                accounts={accounts}
+                value={accountId}
+                onChange={setAccountId}
+                onAccountCreated={() => onSaved()}
+                onModalOpenChange={setAccountModalOpen}
+              />
 
               <label className="block text-xs font-medium text-[var(--muted-foreground)]">
                 Due Day of Month (1–28)

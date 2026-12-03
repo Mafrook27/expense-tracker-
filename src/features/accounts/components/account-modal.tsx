@@ -22,7 +22,8 @@ interface AccountModalProps {
   open: boolean;
   onClose: () => void;
   editing?: AccountItem | null;
-  onSaved: () => void;
+  onSaved: (account?: AccountItem) => void;
+  zIndexClass?: string;
 }
 
 type CategoryTab = "BANK" | "CREDIT_CARD" | "BROKER" | "CASH";
@@ -69,7 +70,12 @@ export function AccountModal(props: AccountModalProps) {
   return <AccountModalForm key={props.editing?.id ?? "new-account"} {...props} />;
 }
 
-function AccountModalForm({ onClose, editing, onSaved }: AccountModalProps) {
+function AccountModalForm({
+  onClose,
+  editing,
+  onSaved,
+  zIndexClass = "z-50",
+}: AccountModalProps) {
   const [step, setStep] = useState<1 | 2>(editing ? 2 : 1);
   const [tab, setTab] = useState<CategoryTab>(initialCategoryTab(editing?.type));
   const [bankSubType, setBankSubType] = useState<"SAVINGS" | "CHECKING">(
@@ -184,11 +190,11 @@ function AccountModalForm({ onClose, editing, onSaved }: AccountModalProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = await res.json();
+      const json = (await res.json()) as { account?: AccountItem; error?: string };
       if (!res.ok) throw new Error(json.error || "Could not save account");
 
       toast.success(editing ? "Account updated" : "Account added");
-      onSaved();
+      onSaved(json.account);
       onClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
@@ -199,7 +205,10 @@ function AccountModalForm({ onClose, editing, onSaved }: AccountModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-black/45 p-4 backdrop-blur-[3px]`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="acc-modal-title"

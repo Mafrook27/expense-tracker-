@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
+import { encryptField, encryptRequiredField, hashSecret } from "@/shared/security/crypto";
 import type * as schema from "./schema";
 import {
   accounts,
@@ -12,9 +14,15 @@ import {
   sipPlans,
   snapshots,
   transactions,
+  users,
 } from "./schema";
 
 type Db = LibSQLDatabase<typeof schema>;
+
+export const DEMO_USER_ID = "usr-demo";
+export const DEMO_USER_EMAIL = "demo@outlay.app";
+export const DEMO_USER_PASSWORD = "OutlayDemo123!";
+export const DEMO_USER_PIN = "123456";
 
 function isoMonthDate(monthsAgo: number, day: number): string {
   const now = new Date();
@@ -23,42 +31,81 @@ function isoMonthDate(monthsAgo: number, day: number): string {
 }
 
 export async function seedDatabaseIfEmpty(db: Db) {
-  const existing = await db.select({ id: accounts.id }).from(accounts).limit(1);
-  if (existing.length > 0) {
+  const [existingDemoUser] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, DEMO_USER_ID))
+    .limit(1);
+
+  if (!existingDemoUser) {
+    const nowIso = new Date().toISOString();
+    const [passwordHash, pinHash] = await Promise.all([
+      hashSecret(DEMO_USER_PASSWORD),
+      hashSecret(DEMO_USER_PIN),
+    ]);
+    await db
+      .insert(users)
+      .values({
+        id: DEMO_USER_ID,
+        email: DEMO_USER_EMAIL,
+        name: "Demo Ledger",
+        passwordHash,
+        emailVerified: true,
+        pinHash,
+        pinLength: 6,
+        pinFailedAttempts: 0,
+        pinIdleMinutes: 15,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      })
+      .onConflictDoNothing();
+  }
+
+  const existingDemoAccounts = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.userId, DEMO_USER_ID))
+    .limit(1);
+
+  if (existingDemoAccounts.length > 0) {
     const existingProfile = await db
       .select({ id: financialProfile.id })
       .from(financialProfile)
+      .where(eq(financialProfile.userId, DEMO_USER_ID))
       .limit(1);
     if (existingProfile.length === 0) {
-      await insertDefaultFinancialProfile(db);
+      await insertDefaultFinancialProfile(db, DEMO_USER_ID);
     }
     return;
   }
-  await insertSampleData(db);
+
+  await insertSampleData(db, DEMO_USER_ID);
 }
 
-export async function clearAllData(db: Db) {
-  await db.delete(recurringRules);
-  await db.delete(transactions);
-  await db.delete(accounts);
-  await db.delete(assets);
-  await db.delete(liabilities);
-  await db.delete(snapshots);
-  await db.delete(financialProfile);
-  await db.delete(allocationTargets);
-  await db.delete(sipPlans);
-  await db.delete(budgets);
-  await db.delete(goals);
+export async function clearAllData(db: Db, userId: string) {
+  await db.delete(recurringRules).where(eq(recurringRules.userId, userId));
+  await db.delete(transactions).where(eq(transactions.userId, userId));
+  await db.delete(accounts).where(eq(accounts.userId, userId));
+  await db.delete(assets).where(eq(assets.userId, userId));
+  await db.delete(liabilities).where(eq(liabilities.userId, userId));
+  await db.delete(snapshots).where(eq(snapshots.userId, userId));
+  await db.delete(financialProfile).where(eq(financialProfile.userId, userId));
+  await db.delete(allocationTargets).where(eq(allocationTargets.userId, userId));
+  await db.delete(sipPlans).where(eq(sipPlans.userId, userId));
+  await db.delete(budgets).where(eq(budgets.userId, userId));
+  await db.delete(goals).where(eq(goals.userId, userId));
 }
 
-export async function resetAndSeedDatabase(db: Db) {
-  await clearAllData(db);
-  await insertSampleData(db);
+export async function resetAndSeedDatabase(db: Db, userId: string) {
+  await clearAllData(db, userId);
+  await insertSampleData(db, userId);
 }
 
-async function insertDefaultFinancialProfile(db: Db) {
+async function insertDefaultFinancialProfile(db: Db, userId: string) {
+  const id = userId === DEMO_USER_ID ? "profile-default" : `profile-${userId}`;
   await db.insert(financialProfile).values({
-    id: "profile-default",
+    id,
+    userId,
     monthlyIncome: 171200,
     monthlyExpense: 43800,
     termInsuranceCover: 10000000,
@@ -68,17 +115,33 @@ async function insertDefaultFinancialProfile(db: Db) {
   });
 }
 
-async function insertSampleData(db: Db) {
+async function insertSampleData(db: Db, userId: string) {
   const nowIso = new Date().toISOString();
+  const suffix = userId === DEMO_USER_ID ? "" : `-${crypto.randomUUID().slice(0, 6)}`;
+
+  const idHdfc = `acc-hdfc-salary${suffix}`;
+  const idIcici = `acc-icici-daily${suffix}`;
+  const idBackup = `acc-ippb-backup${suffix}`;
+  const idZerodha = `acc-zerodha-broker${suffix}`;
+  const idAxisCc = `acc-axis-cc${suffix}`;
+  const idWallet = `acc-cash-wallet${suffix}`;
+
+  const encAccName = (v: string) =>
+    encryptRequiredField(v, `${userId}:accounts:name`);
+  const encAccInst = (v: string) =>
+    encryptRequiredField(v, `${userId}:accounts:institution`);
+  const encAccMask = (v: string | null) =>
+    encryptField(v, `${userId}:accounts:accountMask`);
 
   await db.insert(accounts).values([
     {
-      id: "acc-hdfc-salary",
-      name: "Primary Account",
+      id: idHdfc,
+      userId,
+      name: encAccName("Primary Account"),
       type: "SAVINGS",
       groupType: "BANK",
-      institution: "HDFC Bank",
-      accountMask: "4821",
+      institution: encAccInst("HDFC Bank"),
+      accountMask: encAccMask("4821"),
       isDefault: true,
       isEmergency: true,
       accentColor: "#2563EB",
@@ -87,12 +150,13 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "acc-icici-daily",
-      name: "Everyday Reserve",
+      id: idIcici,
+      userId,
+      name: encAccName("Everyday Reserve"),
       type: "CHECKING",
       groupType: "BANK",
-      institution: "State Bank of India",
-      accountMask: "8075",
+      institution: encAccInst("State Bank of India"),
+      accountMask: encAccMask("8075"),
       isDefault: false,
       isEmergency: true,
       accentColor: "#D97706",
@@ -101,12 +165,13 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "acc-ippb-backup",
-      name: "Digital Savings",
+      id: idBackup,
+      userId,
+      name: encAccName("Digital Savings"),
       type: "SAVINGS",
       groupType: "BANK",
-      institution: "ICICI Bank",
-      accountMask: "1904",
+      institution: encAccInst("ICICI Bank"),
+      accountMask: encAccMask("1904"),
       isDefault: false,
       isEmergency: false,
       accentColor: "#E11D48",
@@ -115,11 +180,12 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "acc-zerodha-broker",
-      name: "Zerodha",
+      id: idZerodha,
+      userId,
+      name: encAccName("Zerodha"),
       type: "BROKER",
       groupType: "BROKER",
-      institution: "Zerodha",
+      institution: encAccInst("Zerodha"),
       accountMask: null,
       isDefault: false,
       isEmergency: false,
@@ -129,12 +195,13 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "acc-axis-cc",
-      name: "Axis Ace Card",
+      id: idAxisCc,
+      userId,
+      name: encAccName("Axis Ace Card"),
       type: "CREDIT_CARD",
       groupType: "CREDIT_CARD",
-      institution: "Axis Bank",
-      accountMask: "9214",
+      institution: encAccInst("Axis Bank"),
+      accountMask: encAccMask("9214"),
       isDefault: false,
       isEmergency: false,
       accentColor: "#7B3F7A",
@@ -143,11 +210,12 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "acc-cash-wallet",
-      name: "Cash Wallet",
+      id: idWallet,
+      userId,
+      name: encAccName("Cash Wallet"),
       type: "CASH",
       groupType: "CASH",
-      institution: "Wallet",
+      institution: encAccInst("Wallet"),
       accountMask: null,
       isDefault: false,
       isEmergency: false,
@@ -158,117 +226,136 @@ async function insertSampleData(db: Db) {
     },
   ]);
 
+  const encAstName = (v: string) =>
+    encryptRequiredField(v, `${userId}:assets:name`);
+  const encAstInst = (v: string | null) =>
+    encryptField(v, `${userId}:assets:institution`);
+  const encAstTags = (v: string) =>
+    encryptRequiredField(v, `${userId}:assets:tags`);
+
   await db.insert(assets).values([
     {
-      id: "ast-flat",
-      name: "2BHK Apartment, Whitefield",
+      id: `ast-flat${suffix}`,
+      userId,
+      name: encAstName("2BHK Apartment, Whitefield"),
       category: "REAL_ESTATE",
       subType: "Residential Property",
       investedAmount: 5000000,
       currentValue: 6500000,
       currency: "INR",
       geography: "India",
-      institution: "Self-held",
-      tags: "",
+      institution: encAstInst("Self-held"),
+      tags: encAstTags(""),
       updatedAt: nowIso,
     },
     {
-      id: "ast-nifty",
-      name: "UTI Nifty 50 Index Fund",
+      id: `ast-nifty${suffix}`,
+      userId,
+      name: encAstName("UTI Nifty 50 Index Fund"),
       category: "EQUITY",
       subType: "Index Mutual Fund",
       investedAmount: 610000,
       currentValue: 862000,
       currency: "INR",
       geography: "India",
-      institution: "Zerodha",
-      tags: "retirement,core",
+      institution: encAstInst("Zerodha"),
+      tags: encAstTags("retirement,core"),
       updatedAt: nowIso,
     },
     {
-      id: "ast-ppfc",
-      name: "Parag Parikh Flexi Cap",
+      id: `ast-ppfc${suffix}`,
+      userId,
+      name: encAstName("Parag Parikh Flexi Cap"),
       category: "EQUITY",
       subType: "Equity Mutual Fund",
       investedAmount: 485000,
       currentValue: 634000,
       currency: "INR",
       geography: "India",
-      institution: "Zerodha",
-      tags: "core",
+      institution: encAstInst("Zerodha"),
+      tags: encAstTags("core"),
       updatedAt: nowIso,
     },
     {
-      id: "ast-nasdaq",
-      name: "Motilal Oswal Nasdaq 100 FoF",
+      id: `ast-nasdaq${suffix}`,
+      userId,
+      name: encAstName("Motilal Oswal Nasdaq 100 FoF"),
       category: "EQUITY",
       subType: "International ETF / FoF",
       investedAmount: 310000,
       currentValue: 420000,
       currency: "INR",
       geography: "USA",
-      institution: "Groww",
-      tags: "global",
+      institution: encAstInst("Groww"),
+      tags: encAstTags("global"),
       updatedAt: nowIso,
     },
     {
-      id: "ast-hdfc-eq",
-      name: "HDFC Bank (250 shares)",
+      id: `ast-hdfc-eq${suffix}`,
+      userId,
+      name: encAstName("HDFC Bank (250 shares)"),
       category: "EQUITY",
       subType: "Direct Equity",
       investedAmount: 181000,
       currentValue: 242000,
       currency: "INR",
       geography: "India",
-      institution: "Zerodha",
-      tags: "",
+      institution: encAstInst("Zerodha"),
+      tags: encAstTags(""),
       updatedAt: nowIso,
     },
     {
-      id: "ast-epf",
-      name: "EPF / VPF Corpus",
+      id: `ast-epf${suffix}`,
+      userId,
+      name: encAstName("EPF / VPF Corpus"),
       category: "DEBT",
       subType: "EPF / VPF",
       investedAmount: 781000,
       currentValue: 781000,
       currency: "INR",
       geography: "India",
-      institution: "EPFO",
-      tags: "retirement",
+      institution: encAstInst("EPFO"),
+      tags: encAstTags("retirement"),
       updatedAt: nowIso,
     },
     {
-      id: "ast-ppf",
-      name: "PPF Account (SBI)",
+      id: `ast-ppf${suffix}`,
+      userId,
+      name: encAstName("PPF Account (SBI)"),
       category: "DEBT",
       subType: "PPF",
       investedAmount: 523000,
       currentValue: 523000,
       currency: "INR",
       geography: "India",
-      institution: "SBI",
-      tags: "tax-saving",
+      institution: encAstInst("SBI"),
+      tags: encAstTags("tax-saving"),
       updatedAt: nowIso,
     },
     {
-      id: "ast-gold",
-      name: "Sovereign Gold Bonds (2023)",
+      id: `ast-gold${suffix}`,
+      userId,
+      name: encAstName("Sovereign Gold Bonds (2023)"),
       category: "COMMODITIES",
       subType: "Gold / SGB",
       investedAmount: 250000,
       currentValue: 318000,
       currency: "INR",
       geography: "India",
-      institution: "RBI / Zerodha",
-      tags: "hedge",
+      institution: encAstInst("RBI / Zerodha"),
+      tags: encAstTags("hedge"),
       updatedAt: nowIso,
     },
   ]);
 
+  const encLiaName = (v: string) =>
+    encryptRequiredField(v, `${userId}:liabilities:name`);
+
   await db.insert(liabilities).values([
     {
-      id: "lia-home",
-      name: "HDFC Home Loan",
+      id: `lia-home${suffix}`,
+      userId,
+      name: encLiaName("HDFC Home Loan"),
       type: "HOME_LOAN",
       principalAmount: 4500000,
       outstandingBalance: 3820000,
@@ -278,8 +365,9 @@ async function insertSampleData(db: Db) {
       updatedAt: nowIso,
     },
     {
-      id: "lia-car",
-      name: "Vehicle Loan",
+      id: `lia-car${suffix}`,
+      userId,
+      name: encLiaName("Vehicle Loan"),
       type: "VEHICLE_LOAN",
       principalAmount: 720000,
       outstandingBalance: 418000,
@@ -289,8 +377,9 @@ async function insertSampleData(db: Db) {
       updatedAt: nowIso,
     },
     {
-      id: "lia-cc",
-      name: "Axis Ace Card Outstanding",
+      id: `lia-cc${suffix}`,
+      userId,
+      name: encLiaName("Axis Ace Card Outstanding"),
       type: "CREDIT_CARD",
       principalAmount: 46000,
       outstandingBalance: 46000,
@@ -315,9 +404,10 @@ async function insertSampleData(db: Db) {
 
   await db.insert(snapshots).values(
     snapshotSeries.map((s, idx) => ({
-      id: `snap-${idx + 1}`,
+      id: `snap-${idx + 1}${suffix}`,
+      userId,
       date: isoMonthDate(s.monthsAgo, 2),
-      label: s.label,
+      label: encryptField(s.label, `${userId}:snapshots:label`),
       totalAssets: s.assets,
       totalLiabilities: s.liabilities,
       netWorth: s.assets - s.liabilities,
@@ -326,340 +416,334 @@ async function insertSampleData(db: Db) {
     }))
   );
 
-  await db.insert(transactions).values([
+  const encTxDesc = (v: string) =>
+    encryptRequiredField(v, `${userId}:transactions:description`);
+  const encTxNotes = (v: string | null) =>
+    encryptField(v, `${userId}:transactions:notes`);
+  const encTxTags = (v: string) =>
+    encryptRequiredField(v, `${userId}:transactions:tags`);
+
+  const rawTxs: {
+    id: string;
+    accountId: string;
+    type: string;
+    category: string;
+    description: string;
+    amount: number;
+    date: string;
+    isRecurring: boolean;
+    tags?: string;
+    notes: string | null;
+  }[] = [
     {
       id: "tx-1",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "INCOME",
       category: "SALARY",
       description: "Monthly salary credit",
       amount: 168000,
-      currency: "INR",
       date: isoMonthDate(0, 1),
       isRecurring: true,
+      tags: "income,salary",
       notes: "Net take-home pay",
-      createdAt: nowIso,
     },
     {
       id: "tx-2",
-      accountId: "acc-icici-daily",
+      accountId: idIcici,
       type: "INCOME",
       category: "DIVIDEND",
       description: "HDFC Bank & ETF dividend",
       amount: 3200,
-      currency: "INR",
       date: isoMonthDate(0, 2),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-3",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "INVESTMENT",
       category: "INVESTMENT",
       description: "Monthly Nifty 50 & Flexi Cap SIP",
       amount: 45000,
-      currency: "INR",
       date: isoMonthDate(0, 2),
       isRecurring: true,
+      tags: "sip,core",
       notes: "Automated Zerodha Coin SIP",
-      createdAt: nowIso,
     },
     {
       id: "tx-4",
-      accountId: "acc-icici-daily",
+      accountId: idIcici,
       type: "EXPENSE",
       category: "GROCERIES",
       description: "BigBasket & DMart essentials",
       amount: 14200,
-      currency: "INR",
       date: isoMonthDate(0, 3),
       isRecurring: false,
       notes: "Monthly pantry + fresh produce",
-      createdAt: nowIso,
     },
     {
       id: "tx-5",
-      accountId: "acc-axis-cc",
+      accountId: idAxisCc,
       type: "EXPENSE",
       category: "FOOD",
       description: "Swiggy & weekend coffee",
       amount: 9600,
-      currency: "INR",
       date: isoMonthDate(0, 2),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-6",
-      accountId: "acc-axis-cc",
+      accountId: idAxisCc,
       type: "EXPENSE",
       category: "SHOPPING",
       description: "Amazon & Myntra order",
       amount: 7400,
-      currency: "INR",
       date: isoMonthDate(0, 3),
       isRecurring: false,
       notes: "Running shoes & desk cable tray",
-      createdAt: nowIso,
     },
     {
       id: "tx-7",
-      accountId: "acc-icici-daily",
+      accountId: idIcici,
       type: "EXPENSE",
       category: "TRANSPORT",
       description: "Uber rides & fuel refill",
       amount: 5200,
-      currency: "INR",
       date: isoMonthDate(0, 2),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-8",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "EXPENSE",
       category: "UTILITIES",
       description: "BESCOM electricity + ACT fiber",
       amount: 4300,
-      currency: "INR",
       date: isoMonthDate(0, 1),
       isRecurring: true,
       notes: "Auto-pay bill",
-      createdAt: nowIso,
     },
     {
       id: "tx-9",
-      accountId: "acc-cash-wallet",
+      accountId: idWallet,
       type: "EXPENSE",
       category: "ENTERTAINMENT",
       description: "Cinema & streaming bundle",
       amount: 3100,
-      currency: "INR",
       date: isoMonthDate(0, 2),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-10",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "INCOME",
       category: "SALARY",
       description: "Monthly salary credit",
       amount: 168000,
-      currency: "INR",
       date: isoMonthDate(1, 1),
       isRecurring: true,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-11",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "INVESTMENT",
       category: "INVESTMENT",
       description: "Monthly Nifty 50 & Flexi Cap SIP",
       amount: 45000,
-      currency: "INR",
       date: isoMonthDate(1, 5),
       isRecurring: true,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-12",
-      accountId: "acc-axis-cc",
+      accountId: idAxisCc,
       type: "EXPENSE",
       category: "TRANSPORT",
       description: "Coorg weekend road trip",
       amount: 18500,
-      currency: "INR",
       date: isoMonthDate(1, 19),
       isRecurring: false,
       notes: "Stay + highway tolls",
-      createdAt: nowIso,
     },
     {
       id: "tx-13",
-      accountId: "acc-icici-daily",
+      accountId: idIcici,
       type: "EXPENSE",
       category: "GROCERIES",
       description: "Monthly supermarket restock",
       amount: 12800,
-      currency: "INR",
       date: isoMonthDate(1, 8),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-14",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "EXPENSE",
       category: "UTILITIES",
       description: "Electricity + fiber broadband",
       amount: 4300,
-      currency: "INR",
       date: isoMonthDate(1, 10),
       isRecurring: true,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-15",
-      accountId: "acc-axis-cc",
+      accountId: idAxisCc,
       type: "EXPENSE",
       category: "FOOD",
       description: "Team lunch & dining out",
       amount: 8200,
-      currency: "INR",
       date: isoMonthDate(1, 14),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-16",
-      accountId: "acc-icici-daily",
+      accountId: idIcici,
       type: "EXPENSE",
       category: "HEALTHCARE",
       description: "Annual health checkup",
       amount: 6400,
-      currency: "INR",
       date: isoMonthDate(1, 22),
       isRecurring: false,
       notes: "Preventive lab panel",
-      createdAt: nowIso,
     },
     {
       id: "tx-17",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "TRANSFER",
       category: "CREDIT_CARD_PAYMENT",
       description: "Axis Ace card bill settlement",
       amount: 29400,
-      currency: "INR",
       date: isoMonthDate(1, 25),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-18",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "INCOME",
       category: "SALARY",
       description: "Monthly salary credit",
       amount: 168000,
-      currency: "INR",
       date: isoMonthDate(2, 1),
       isRecurring: true,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-19",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "INCOME",
       category: "OTHER",
       description: "Quarterly performance bonus",
       amount: 85000,
-      currency: "INR",
       date: isoMonthDate(2, 12),
       isRecurring: false,
       notes: "Q3 payout",
-      createdAt: nowIso,
     },
     {
       id: "tx-20",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "INVESTMENT",
       category: "INVESTMENT",
       description: "SIP + Sovereign Gold top-up",
       amount: 65000,
-      currency: "INR",
       date: isoMonthDate(2, 15),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-21",
-      accountId: "acc-icici-daily",
+      accountId: idIcici,
       type: "EXPENSE",
       category: "GROCERIES",
       description: "Organic market & staples",
       amount: 11900,
-      currency: "INR",
       date: isoMonthDate(2, 7),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-22",
-      accountId: "acc-axis-cc",
+      accountId: idAxisCc,
       type: "EXPENSE",
       category: "EDUCATION",
       description: "TypeScript & systems course",
       amount: 4900,
-      currency: "INR",
       date: isoMonthDate(2, 18),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-23",
-      accountId: "acc-hdfc-salary",
+      accountId: idHdfc,
       type: "EXPENSE",
       category: "UTILITIES",
       description: "Electricity + fiber broadband",
       amount: 4150,
-      currency: "INR",
       date: isoMonthDate(2, 10),
       isRecurring: true,
       notes: null,
-      createdAt: nowIso,
     },
     {
       id: "tx-24",
-      accountId: "acc-axis-cc",
+      accountId: idAxisCc,
       type: "EXPENSE",
       category: "SHOPPING",
       description: "Festive gifts & homeware",
       amount: 14600,
-      currency: "INR",
       date: isoMonthDate(2, 24),
       isRecurring: false,
       notes: null,
-      createdAt: nowIso,
     },
-  ]);
+  ];
 
-  await insertDefaultFinancialProfile(db);
+  await db.insert(transactions).values(
+    rawTxs.map((tx) => ({
+      id: `${tx.id}${suffix}`,
+      userId,
+      accountId: tx.accountId,
+      type: tx.type,
+      category: tx.category,
+      description: encTxDesc(tx.description),
+      amount: tx.amount,
+      currency: "INR",
+      date: tx.date,
+      isRecurring: tx.isRecurring,
+      tags: encTxTags(tx.tags ?? ""),
+      notes: encTxNotes(tx.notes),
+      createdAt: nowIso,
+    }))
+  );
+
+  await insertDefaultFinancialProfile(db, userId);
 
   await db.insert(budgets).values([
-    { category: "GROCERIES", monthlyLimit: 12000, updatedAt: nowIso },
-    { category: "FOOD", monthlyLimit: 8000, updatedAt: nowIso },
-    { category: "UTILITIES", monthlyLimit: 5000, updatedAt: nowIso },
-    { category: "TRANSPORT", monthlyLimit: 4500, updatedAt: nowIso },
-    { category: "ENTERTAINMENT", monthlyLimit: 4000, updatedAt: nowIso },
-    { category: "SHOPPING", monthlyLimit: 10000, updatedAt: nowIso },
+    { userId, category: "GROCERIES", monthlyLimit: 12000, updatedAt: nowIso },
+    { userId, category: "FOOD", monthlyLimit: 8000, updatedAt: nowIso },
+    { userId, category: "UTILITIES", monthlyLimit: 5000, updatedAt: nowIso },
+    { userId, category: "TRANSPORT", monthlyLimit: 4500, updatedAt: nowIso },
+    { userId, category: "ENTERTAINMENT", monthlyLimit: 4000, updatedAt: nowIso },
+    { userId, category: "SHOPPING", monthlyLimit: 10000, updatedAt: nowIso },
   ]);
 
+  const encRecDesc = (v: string) =>
+    encryptRequiredField(v, `${userId}:recurring_rules:description`);
   const currentYm = new Date().toISOString().slice(0, 7);
+
   await db.insert(recurringRules).values([
     {
-      id: "rec-salary",
-      accountId: "acc-hdfc-salary",
+      id: `rec-salary${suffix}`,
+      userId,
+      accountId: idHdfc,
       type: "INCOME",
       category: "SALARY",
-      description: "Monthly Tech Salary Credit",
+      description: encRecDesc("Monthly Tech Salary Credit"),
       amount: 171200,
       dayOfMonth: 1,
       active: true,
@@ -667,11 +751,12 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "rec-emi",
-      accountId: "acc-hdfc-salary",
+      id: `rec-emi${suffix}`,
+      userId,
+      accountId: idHdfc,
       type: "EXPENSE",
       category: "EMI_LOANS",
-      description: "Home Loan EMI",
+      description: encRecDesc("Home Loan EMI"),
       amount: 34200,
       dayOfMonth: 5,
       active: true,
@@ -679,11 +764,12 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "rec-utilities",
-      accountId: "acc-hdfc-salary",
+      id: `rec-utilities${suffix}`,
+      userId,
+      accountId: idHdfc,
       type: "EXPENSE",
       category: "UTILITIES",
-      description: "Electricity + Fiber Broadband",
+      description: encRecDesc("Electricity + Fiber Broadband"),
       amount: 4200,
       dayOfMonth: 10,
       active: true,
@@ -691,11 +777,12 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "rec-sip-nifty",
-      accountId: "acc-hdfc-salary",
+      id: `rec-sip-nifty${suffix}`,
+      userId,
+      accountId: idHdfc,
       type: "INVESTMENT",
       category: "INVESTMENT",
-      description: "UTI Nifty 50 Index SIP",
+      description: encRecDesc("UTI Nifty 50 Index SIP"),
       amount: 25000,
       dayOfMonth: 7,
       active: true,
@@ -703,11 +790,12 @@ async function insertSampleData(db: Db) {
       createdAt: nowIso,
     },
     {
-      id: "rec-subs",
-      accountId: "acc-axis-cc",
+      id: `rec-subs${suffix}`,
+      userId,
+      accountId: idAxisCc,
       type: "EXPENSE",
       category: "SUBSCRIPTIONS",
-      description: "Cloud, Music & Streaming Bundle",
+      description: encRecDesc("Cloud, Music & Streaming Bundle"),
       amount: 1650,
       dayOfMonth: 15,
       active: true,
@@ -716,49 +804,58 @@ async function insertSampleData(db: Db) {
     },
   ]);
 
+  const encGoalName = (v: string) =>
+    encryptRequiredField(v, `${userId}:goals:name`);
+  const encGoalNotes = (v: string | null) =>
+    encryptField(v, `${userId}:goals:notes`);
+
   await db.insert(goals).values([
     {
-      id: "goal-emergency",
-      name: "6-Month Emergency Reserve",
+      id: `goal-emergency${suffix}`,
+      userId,
+      name: encGoalName("6-Month Emergency Reserve"),
       category: "EMERGENCY",
       targetAmount: 300000,
       currentAmount: 245000,
       monthlyContribution: 12000,
       targetDate: "2027-06",
-      notes: "Parked across HDFC Savings & Liquid reserve",
+      notes: encGoalNotes("Parked across HDFC Savings & Liquid reserve"),
       createdAt: nowIso,
     },
     {
-      id: "goal-prepay",
-      name: "Home Loan Principal Prepayment",
+      id: `goal-prepay${suffix}`,
+      userId,
+      name: encGoalName("Home Loan Principal Prepayment"),
       category: "HOME",
       targetAmount: 1000000,
       currentAmount: 420000,
       monthlyContribution: 25000,
       targetDate: "2028-12",
-      notes: "Annual 1-EMI extra principal acceleration",
+      notes: encGoalNotes("Annual 1-EMI extra principal acceleration"),
       createdAt: nowIso,
     },
     {
-      id: "goal-travel",
-      name: "Europe Family Trip",
+      id: `goal-travel${suffix}`,
+      userId,
+      name: encGoalName("Europe Family Trip"),
       category: "TRAVEL",
       targetAmount: 450000,
       currentAmount: 185000,
       monthlyContribution: 18000,
       targetDate: "2028-04",
-      notes: "Flights + Schengen rail & stays",
+      notes: encGoalNotes("Flights + Schengen rail & stays"),
       createdAt: nowIso,
     },
     {
-      id: "goal-fi",
-      name: "Financial Independence Corpus",
+      id: `goal-fi${suffix}`,
+      userId,
+      name: encGoalName("Financial Independence Corpus"),
       category: "RETIREMENT",
       targetAmount: 25000000,
       currentAmount: 6500000,
       monthlyContribution: 60000,
       targetDate: "2036-03",
-      notes: "25x annual expenses target",
+      notes: encGoalNotes("25x annual expenses target"),
       createdAt: nowIso,
     },
   ]);

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Inter, Source_Serif_4 } from "next/font/google";
 import { Toaster } from "sonner";
 import { BRAND } from "@/shared/config/brand";
+import { AuthProvider } from "@/shared/providers/auth-provider";
 import { PreferencesProvider } from "@/shared/providers/preferences-provider";
 import { PwaRegister } from "@/shared/ui/pwa-register";
 import "./globals.css";
@@ -30,14 +31,22 @@ export const metadata: Metadata = {
   title: `${BRAND.name} · ${BRAND.tagline}`,
   description: BRAND.description,
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: BRAND.name,
+  },
   icons: {
-    icon: "/icons/icon-192.svg",
-    apple: "/icons/icon-192.svg",
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-192.svg", type: "image/svg+xml" },
+    ],
+    apple: "/icons/icon-192.png",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2C6E49",
+  themeColor: "#246141",
 };
 
 const themeBootScript = `
@@ -63,9 +72,11 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen antialiased selection:bg-[var(--accent)] selection:text-[var(--accent-foreground)]">
         <PreferencesProvider>
-          <PwaRegister />
-          {children}
-          <Toaster richColors position="bottom-right" />
+          <AuthProvider>
+            <PwaRegister />
+            {children}
+            <Toaster richColors position="bottom-right" />
+          </AuthProvider>
         </PreferencesProvider>
       </body>
     </html>
