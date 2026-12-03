@@ -386,6 +386,12 @@ export const isProductionApp =
   process.env.NEXT_PUBLIC_APP_ENV === "production";
 
 export async function ensureDbReady() {
+  // A file database on Vercel is temporary, so production data would be lost.
+  if (process.env.VERCEL_ENV === "production" && databaseUrl.startsWith("file:")) {
+    throw new Error(
+      "Production database not configured: set a valid TURSO_DATABASE_URL (libsql://…) and TURSO_AUTH_TOKEN."
+    );
+  }
   if (!initPromise) {
     initPromise = bootstrapSchemaAndSeed().catch((err) => {
       initPromise = null;
