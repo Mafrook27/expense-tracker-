@@ -11,7 +11,6 @@ import {
   HiBuildingLibrary,
   HiCalculator,
   HiCamera,
-  HiCheck,
   HiChevronDown,
   HiChevronLeft,
   HiChevronRight,
@@ -27,7 +26,8 @@ import {
   HiOutlineCalculator,
   HiOutlineCamera,
   HiOutlineChevronDown,
-  HiOutlineChevronUpDown,
+  HiOutlineChevronLeft,
+  HiOutlineChevronRight,
   HiOutlineEye,
   HiOutlineEyeSlash,
   HiOutlineMoon,
@@ -151,28 +151,19 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
   } = usePreferences();
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [logoMenuOpen, setLogoMenuOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  const logoMenuRef = useRef<HTMLDivElement>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (logoMenuRef.current && !logoMenuRef.current.contains(target)) {
-        setLogoMenuOpen(false);
-      }
-      if (addMenuRef.current && !addMenuRef.current.contains(target)) {
+      if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) {
         setAddMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setLogoMenuOpen(false);
-        setAddMenuOpen(false);
-      }
+      if (e.key === "Escape") setAddMenuOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
@@ -265,130 +256,75 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
   };
 
   const renderSidebar = (isCompact: boolean, isMobile = false) => (
-    <div className="flex h-full flex-col rounded-2xl bg-[var(--card)]">
-      {/* Sculpted Bridge Overlay Brand Card + Popover */}
+    <div className="flex h-full flex-col bg-[var(--card)]">
+      {/* Brand header + Collapse control */}
       <div
-        ref={!isMobile ? logoMenuRef : undefined}
-        className={`relative shrink-0 ${
-          isMobile ? "px-3 pt-3 pb-3" : "-mx-1.5 -mt-1.5 mb-3 px-1.5 pt-1.5"
+        className={`flex shrink-0 items-center pt-5 pb-3 ${
+          isCompact ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
-        <div className="flex items-center gap-1.5">
-          <button
-            id={!isMobile ? "outlay-logo-trigger" : undefined}
-            type="button"
-            onClick={() => {
-              setLogoMenuOpen((prev) => !prev);
-              setAddMenuOpen(false);
-            }}
-            aria-expanded={logoMenuOpen}
-            title={`${BRAND.name} Workspace`}
-            className={`bridge-logo-shadow flex w-full items-center rounded-xl border border-[var(--border)] bg-[var(--card)] transition-colors hover:bg-[var(--background)]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-              isCompact ? "justify-center p-2" : "justify-between gap-2 px-3 py-2.5"
-            }`}
-          >
-            <BrandLogo compact={isCompact} size="md" />
-            {!isCompact ? (
-              <HiOutlineChevronUpDown
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]"
-              />
-            ) : null}
-          </button>
+        <Link
+          href="/"
+          onClick={() => setMobileOpen(false)}
+          title={BRAND.name}
+          className="inline-flex items-center"
+        >
+          <BrandLogo compact={isCompact} />
+        </Link>
 
-          {isMobile ? (
+        {!isCompact ? (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="group hidden rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] md:inline-flex"
+            >
+              <SwapIcon
+                outline={HiOutlineChevronLeft}
+                solid={HiChevronLeft}
+                className="h-4 w-4"
+              />
+            </button>
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
-              className="rounded-xl p-2 text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+              className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--secondary)] md:hidden"
             >
               <HiOutlineXMark className="h-4 w-4" />
             </button>
-          ) : null}
-        </div>
-
-        {/* Workspace Switcher Popover */}
-        {logoMenuOpen && !isMobile ? (
-          <div
-            role="menu"
-            className={`bridge-logo-shadow absolute top-full left-1.5 z-50 mt-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-1.5 ${
-              isCompact ? "w-56" : "right-1.5"
-            }`}
-          >
-            <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-              Workspace
-            </p>
-            <Link
-              href="/"
-              onClick={() => setLogoMenuOpen(false)}
-              className="flex items-center justify-between rounded-lg bg-[var(--accent)] px-2.5 py-2 text-xs font-semibold text-[var(--accent-foreground)]"
-            >
-              <span>Personal Ledger</span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="rounded-full bg-[var(--card)] px-2 py-0.5 text-[10px] font-medium text-[var(--terracotta)]">
-                  {envBadgeLabel}
-                </span>
-                <HiCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-            </Link>
-            <div className="my-1 border-t border-[var(--border)]" />
-            <Link
-              href="/essentials"
-              onClick={() => setLogoMenuOpen(false)}
-              className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
-            >
-              <span>Financial Profile</span>
-              <span className="text-[10px] text-[var(--muted-foreground)]">10-pt</span>
-            </Link>
-            <Link
-              href="/import"
-              onClick={() => setLogoMenuOpen(false)}
-              className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
-            >
-              <span>Import CSV / TSV</span>
-              <span className="text-[10px] text-[var(--muted-foreground)]">Bank</span>
-            </Link>
-            <a
-              href="/api/export?format=json"
-              onClick={() => setLogoMenuOpen(false)}
-              className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
-            >
-              <span>Download Backup</span>
-              <span className="text-[10px] text-[var(--muted-foreground)]">JSON</span>
-            </a>
           </div>
-        ) : null}
-
-        {/* Edge-Mounted Circular Collapse Toggle (Desktop) */}
-        {!isMobile ? (
-          <button
-            type="button"
-            onClick={toggleSidebarCollapsed}
-            aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-            title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-            className="absolute top-4 -right-3.5 z-40 hidden h-7 w-7 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] shadow-md transition-transform hover:scale-105 active:scale-95 md:flex"
-          >
-            {isCompact ? (
-              <HiChevronRight className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <HiChevronLeft className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
         ) : null}
       </div>
 
-      {/* Primary + Add CTA dropdown */}
+      {isCompact ? (
+        <div className="flex shrink-0 justify-center pb-2">
+          <button
+            type="button"
+            onClick={toggleSidebarCollapsed}
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            className="group hidden rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)] md:inline-flex"
+          >
+            <SwapIcon
+              outline={HiOutlineChevronRight}
+              solid={HiChevronRight}
+              className="h-4 w-4"
+            />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Primary + Add CTA dropdown (Opaque popover) */}
       <div
         ref={!isMobile ? addMenuRef : undefined}
-        className={`relative shrink-0 pb-3.5 ${isCompact ? "px-2" : "px-3"}`}
+        className={`relative shrink-0 pb-4 ${isCompact ? "px-2" : "px-3"}`}
       >
         <button
           type="button"
-          onClick={() => {
-            setAddMenuOpen((prev) => !prev);
-            setLogoMenuOpen(false);
-          }}
+          onClick={() => setAddMenuOpen((prev) => !prev)}
           aria-expanded={addMenuOpen}
           title="Quick add"
           className={`group flex w-full items-center rounded-xl bg-[var(--primary)] py-2.5 text-sm font-medium text-[var(--primary-foreground)] shadow-sm transition-all hover:opacity-95 active:scale-[0.98] ${
@@ -411,7 +347,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         {addMenuOpen ? (
           <div
             role="menu"
-            className={`surface-glass absolute z-40 mt-1.5 rounded-xl border py-1.5 shadow-xl ${
+            className={`surface-clay absolute z-40 mt-1.5 rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1.5 shadow-xl ${
               isCompact ? "left-2 w-48" : "right-3 left-3"
             }`}
           >
@@ -428,7 +364,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
                 type="button"
                 role="menuitem"
                 onClick={() => handleQuickAdd(item.kind)}
-                className="group flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-[var(--foreground)] hover:bg-[var(--secondary)]"
+                className="group flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)]"
               >
                 <SwapIcon
                   outline={HiOutlinePlus}
@@ -444,7 +380,6 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
 
       {/* Scrollable Navigation + Tools */}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        {/* Primary Nav */}
         <nav
           aria-label="Main navigation"
           className={`space-y-1 ${isCompact ? "px-2" : "px-3"}`}
@@ -472,8 +407,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
           })}
         </nav>
 
-        {/* TOOLS section */}
-        <div className={`mt-5 pb-2 ${isCompact ? "px-2" : "px-3"}`}>
+        <div className={`mt-6 pb-2 ${isCompact ? "px-2" : "px-3"}`}>
           {!isCompact ? (
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
               Tools
@@ -561,64 +495,42 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         </div>
       </div>
 
-      {/* Bottom PWA Status & Profile Row */}
-      <div className="shrink-0 space-y-2.5 border-t border-[var(--border)] p-3">
+      {/* Bottom workspace card */}
+      <div className="shrink-0 p-3">
         {isCompact ? (
-          <div className="flex flex-col items-center gap-2">
-            <span
-              role="status"
-              title={`PWA Offline Ready (${envBadgeLabel})`}
-              aria-label="PWA Offline Ready"
-              className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--primary)]"
-            />
-            <span
-              title={`${BRAND.name} Ledger (${envBadgeLabel})`}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-[11px] font-semibold text-[var(--primary-foreground)]"
-            >
-              OL
+          <div
+            title={`${BRAND.name} (${envBadgeLabel})`}
+            className="flex justify-center"
+          >
+            <span className="rounded-full border border-[var(--border)] bg-[var(--accent)] px-2 py-1 text-[10px] font-semibold text-[var(--accent-foreground)]">
+              {envBadgeLabel.slice(0, 1)}
             </span>
           </div>
         ) : (
-          <>
-            <div className="flex items-center justify-between rounded-xl bg-[var(--secondary)]/75 px-2.5 py-1.5">
-              <span className="flex items-center gap-2 text-[11px] font-medium text-[var(--foreground)]">
-                <span
-                  role="status"
-                  aria-label="PWA ready"
-                  className="inline-block h-2 w-2 rounded-full bg-[var(--primary)]"
-                />
-                PWA Offline Ready
-              </span>
+          <div className="surface-clay rounded-xl bg-[var(--accent)]/65 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[var(--accent-foreground)]">
+                {BRAND.name} Ledger
+              </p>
               <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--terracotta)]">
                 {envBadgeLabel}
               </span>
             </div>
-
-            <div className="flex items-center gap-2.5 px-1">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[11px] font-semibold text-[var(--primary-foreground)]">
-                OL
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[var(--foreground)]">
-                  {BRAND.name} Ledger
-                </p>
-                <p className="truncate text-[11px] text-[var(--muted-foreground)]">
-                  {BRAND.tagline}
-                </p>
-              </div>
-            </div>
-          </>
+            <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
+              {BRAND.tagline}
+            </p>
+          </div>
         )}
       </div>
     </div>
   );
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)] md:gap-4 md:p-3">
-      {/* Desktop Floating Collapsible Dock */}
+    <div className="flex h-dvh w-full overflow-hidden overscroll-none bg-[var(--background)] text-[var(--foreground)]">
+      {/* Desktop Collapsible Flush Sidebar */}
       <aside
-        className={`dock-shadow relative z-30 hidden h-full shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:block ${
-          sidebarCollapsed ? "w-[76px]" : "w-[252px]"
+        className={`hidden h-full shrink-0 border-r border-[var(--border)] bg-[var(--card)] transition-[width] duration-200 md:block ${
+          sidebarCollapsed ? "w-[74px]" : "w-[244px]"
         }`}
       >
         {renderSidebar(sidebarCollapsed)}
@@ -638,15 +550,15 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
       ) : null}
 
       {/* Main Content Column */}
-      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden md:gap-3">
-        {/* Floating Rounded Top Utility Bar */}
-        <header className="surface-glass z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 sm:px-5 md:rounded-2xl md:border">
+      <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Top Utility Bar with uniform 32px-tall aligned controls */}
+        <header className="surface-glass z-30 flex h-12 shrink-0 items-center justify-between border-b px-4 sm:px-6">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-1.5 text-[var(--foreground)] md:hidden"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] md:hidden"
             >
               <HiOutlineBars3 className="h-4 w-4" />
             </button>
@@ -655,13 +567,13 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
             </Link>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle dark mode"
               title="Toggle dark mode"
-              className="group rounded-lg p-1.5 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
+              className="group inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted-foreground)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
             >
               {theme === "dark" ? (
                 <SwapIcon outline={HiOutlineSun} solid={HiSun} />
@@ -676,7 +588,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               aria-label={privacyMode ? "Show amounts" : "Hide amounts"}
               aria-pressed={privacyMode}
               title={privacyMode ? "Show amounts" : "Mask amounts"}
-              className={`group rounded-lg p-1.5 transition-colors ${
+              className={`group inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
                 privacyMode
                   ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
                   : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
@@ -693,7 +605,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               type="button"
               onClick={toggleNumberMode}
               title="Toggle compact vs exact numbers"
-              className="hidden rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)] sm:inline-flex"
+              className="hidden h-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--secondary)] sm:inline-flex"
             >
               {numberMode === "compact" ? "Compact" : "Exact"}
             </button>
@@ -702,7 +614,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               aria-label="Display currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs font-medium text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
+              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 text-xs font-medium text-[var(--foreground)] outline-none focus:border-[var(--ring)]"
             >
               {BRAND.currencies.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -711,7 +623,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               ))}
             </select>
 
-            <div className="group hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] py-1 pr-3 pl-1.5 sm:inline-flex">
+            <div className="group hidden h-8 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] pr-3 pl-1 sm:inline-flex">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)]">
                 <SwapIcon
                   outline={HiOutlineUser}
@@ -727,7 +639,7 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-          <main className="animate-page-enter mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 md:px-2 md:py-2">
+          <main className="animate-page-enter mx-auto w-full max-w-6xl px-4 py-7 sm:px-8">
             {children}
           </main>
         </div>

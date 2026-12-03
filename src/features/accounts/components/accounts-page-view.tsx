@@ -262,7 +262,7 @@ export function AccountsPageView({
                                 </button>
 
                                 {menuOpenId === acc.id ? (
-                                  <div className="surface-glass absolute right-0 z-20 mt-1 w-40 rounded-xl border py-1 text-xs shadow-xl">
+                                  <div className="surface-clay absolute right-0 z-20 mt-1 w-40 rounded-xl border border-[var(--border)] bg-[var(--popover)] py-1 text-xs shadow-xl">
                                     <Link
                                       href={`/accounts/${acc.id}`}
                                       onClick={() => setMenuOpenId(null)}
