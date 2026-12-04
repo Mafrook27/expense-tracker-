@@ -7,3 +7,5 @@ data/*.db*
 *.tsbuildinfo
 .vercel/
 npm-debug.log*
+# Private estate import files (real figures never go into git)
+data/*.json

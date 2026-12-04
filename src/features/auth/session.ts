@@ -7,6 +7,7 @@ import { oauthAccounts } from "@/shared/db/tables/oauth-accounts";
 import { sessions } from "@/shared/db/tables/sessions";
 import { users } from "@/shared/db/tables/users";
 import { generateOpaqueToken, sha256Hex } from "@/shared/security/crypto";
+import { canAccessEstate } from "@/features/estate/access";
 import type { AuthContextResult, AuthUser } from "./types";
 
 export const SESSION_COOKIE_NAME = "outlay_session";
@@ -175,6 +176,7 @@ export async function getSession(): Promise<AuthContextResult | null> {
     hasPin,
     pinLength: user.pinLength === 4 ? 4 : 6,
     pinIdleMinutes: user.pinIdleMinutes || 15,
+    canAccessEstate: canAccessEstate(user.email, user.emailVerified),
   };
 
   return {

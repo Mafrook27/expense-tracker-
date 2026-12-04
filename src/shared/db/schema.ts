@@ -13,3 +13,5 @@ export { users, type UserRow } from "./tables/users";
 export { oauthAccounts, type OAuthAccountRow } from "./tables/oauth-accounts";
 export { sessions, type SessionRow } from "./tables/sessions";
 export { authRateLimits, type AuthRateLimitRow } from "./tables/auth-rate-limits";
+export { estateAccounts, type EstateAccountRow } from "./tables/estate-accounts";
+export { estateEntries, type EstateEntryRow } from "./tables/estate-entries";

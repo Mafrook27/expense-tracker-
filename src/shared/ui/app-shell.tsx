@@ -12,6 +12,7 @@ import {
   HiBuildingLibrary,
   HiCalculator,
   HiCamera,
+  HiDocumentCheck,
   HiChevronDown,
   HiEye,
   HiEyeSlash,
@@ -24,6 +25,7 @@ import {
   HiOutlineBuildingLibrary,
   HiOutlineCalculator,
   HiOutlineCamera,
+  HiOutlineDocumentCheck,
   HiOutlineChevronDown,
   HiOutlineEye,
   HiOutlineEyeSlash,
@@ -502,6 +504,46 @@ export function AppShell({ children, onQuickAdd, onDataReset }: AppShellProps) {
               );
             })}
           </nav>
+
+          {user?.canAccessEstate ? (
+            <div className={`mt-6 ${isCompact ? "px-2" : "px-3"}`}>
+              {!isCompact ? (
+                <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                  Family
+                </p>
+              ) : (
+                <div className="mx-2 my-2 border-t border-[var(--border)]" />
+              )}
+              {(() => {
+                const active = pathname.startsWith("/estate");
+                return (
+                  <Link
+                    href="/estate"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setRailTooltip(null);
+                    }}
+                    aria-label="Father's assets"
+                    className={`group flex items-center rounded-xl py-2 text-sm transition-colors ${
+                      isCompact ? "justify-center px-0" : "gap-3 px-3"
+                    } ${
+                      active
+                        ? "bg-[var(--accent)] font-medium text-[var(--accent-foreground)]"
+                        : "text-[var(--muted-foreground)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]"
+                    }`}
+                    {...tooltipProps("Father's assets")}
+                  >
+                    <SwapIcon
+                      outline={HiOutlineDocumentCheck}
+                      solid={HiDocumentCheck}
+                      active={active}
+                    />
+                    {!isCompact ? <span>Father&apos;s assets</span> : null}
+                  </Link>
+                );
+              })()}
+            </div>
+          ) : null}
 
           <div className={`mt-6 pb-2 ${isCompact ? "px-2" : "px-3"}`}>
             {!isCompact ? (

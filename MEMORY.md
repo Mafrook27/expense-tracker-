@@ -84,3 +84,9 @@ npm run build
 - **Snapshots:** automatic, one per user per UTC day (`snap-auto-<userId>-<date>`), recorded by `recordAutoSnapshot()` after account/asset/liability/transaction/recurring-post routes. New balance-changing routes must call it. Live captures are always dated today; Overview compares with the latest earlier-day snapshot.
 - **Card debt:** counted once via `liabilityTotalsByType()` in `src/features/snapshots/totals.ts`.
 - **Deploy:** push `main` → Production, `staging` → Preview. Commits carry the owner's authorship only.
+
+## 10. Private "Father's assets" panel (2026-12-04)
+- Route `/estate` + `/api/estate/**`, feature `src/features/estate/`, tables `estate_accounts` + `estate_entries` (bootstrapped in `client.ts`, user-scoped, text fields AES-GCM encrypted).
+- Access: `canAccessEstate()` in `src/features/estate/access.ts` — email in allowlist (default `mafrooktkc@gmail.com`, override `ESTATE_ALLOWED_EMAILS`) AND `email_verified`. Exposed as `AuthUser.canAccessEstate`; page/API return 404 for everyone else; sidebar "Family" section only renders when true.
+- Starting data lives in gitignored `data/estate-start.json`; load once via the page's "Import starting list" (refuses when rows already exist). Never put real figures in source.
+- Not part of net worth or snapshots on purpose.

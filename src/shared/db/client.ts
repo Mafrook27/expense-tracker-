@@ -283,6 +283,31 @@ async function bootstrapSchemaAndSeed() {
       notes TEXT,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS estate_accounts (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      institution TEXT NOT NULL,
+      account_label TEXT,
+      expected_amount REAL NOT NULL DEFAULT 0,
+      amount_status TEXT NOT NULL DEFAULT 'APPROX',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      notes TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS estate_entries (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      estate_account_id TEXT,
+      date TEXT,
+      party TEXT,
+      holder TEXT,
+      amount REAL NOT NULL,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
 
   await ensureColumns("accounts", [
@@ -374,6 +399,8 @@ async function bootstrapSchemaAndSeed() {
     CREATE INDEX IF NOT EXISTS idx_goals_user_id ON goals(user_id);
     CREATE INDEX IF NOT EXISTS idx_budgets_user_id ON budgets(user_id);
     CREATE INDEX IF NOT EXISTS idx_allocation_targets_user_id ON allocation_targets(user_id);
+    CREATE INDEX IF NOT EXISTS idx_estate_accounts_user_id ON estate_accounts(user_id);
+    CREATE INDEX IF NOT EXISTS idx_estate_entries_user_id ON estate_entries(user_id);
   `);
 
   if (!isProductionApp) {

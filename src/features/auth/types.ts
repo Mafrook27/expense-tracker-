@@ -11,6 +11,8 @@ export interface AuthUser {
   hasPin: boolean;
   pinLength: 4 | 6;
   pinIdleMinutes: number;
+  /** Server-computed: may open the private Father's assets recovery panel. */
+  canAccessEstate: boolean;
 }
 
 export interface AuthSessionInfo {
