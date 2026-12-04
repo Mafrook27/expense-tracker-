@@ -96,12 +96,27 @@ function accountAmountText(a: EstateAccountItem, money: Money): string {
   return a.amountStatus === "APPROX" ? `~${money(a.expectedAmount)}` : money(a.expectedAmount);
 }
 
+/** Recovered money grouped by who holds it; entries without a holder go last. */
+function groupByHolder(entries: EstateEntryItem[]) {
+  const map = new Map<string, { label: string; amount: number; count: number; isUnset: boolean }>();
+  for (const e of entries) {
+    const name = e.holder?.trim();
+    const key = name ? name.toLowerCase() : "__unset__";
+    const row = map.get(key) ?? { label: name || "Not set yet", amount: 0, count: 0, isUnset: !name };
+    row.amount += e.amount;
+    row.count += 1;
+    map.set(key, row);
+  }
+  return [...map.values()].sort((a, b) => Number(a.isUnset) - Number(b.isUnset) || b.amount - a.amount);
+}
+
 export function EstatePageView({ initialData }: { initialData: EstatePayload }) {
   const {
-    state: { currency, numberMode, privacyMode },
+    state: { currency, privacyMode },
   } = usePreferences();
+  // Always exact on this page: these are real records, so "₹70K" rounding hides detail.
   const money: Money = (amount) =>
-    formatMoney(amount, { currency, mode: numberMode, masked: privacyMode });
+    formatMoney(amount, { currency, mode: "exact", masked: privacyMode });
 
   const [data, setData] = useState<EstatePayload>(initialData);
   const [accountModal, setAccountModal] = useState<{ open: boolean; editing: EstateAccountItem | null }>({
@@ -134,9 +149,83 @@ export function EstatePageView({ initialData }: { initialData: EstatePayload }) 
   };
 
   const { summary, accounts, entries } = data;
+  const openAccounts = accounts.filter((a) => a.status !== "RECOVERED");
+  const doneAccounts = accounts.filter((a) => a.status === "RECOVERED");
+  const holders = groupByHolder(entries);
+  const knownTotal = summary.recoveredTotal + summary.pendingKnown;
   const isEmpty = accounts.length === 0 && entries.length === 0;
-  const progressBase = summary.recoveredTotal + summary.pendingKnown;
-  const progressPct = progressBase > 0 ? (summary.recoveredTotal / progressBase) * 100 : 0;
+  const progressPct = knownTotal > 0 ? (summary.recoveredTotal / knownTotal) * 100 : 0;
+
+  const renderAccount = (a: EstateAccountItem) => {
+    const status = ACCOUNT_STATUS_META[a.status];
+    const leftInAccount =
+      a.withdrawnAmount > 0 && a.amountStatus !== "UNKNOWN"
+        ? Math.max(0, a.expectedAmount - a.withdrawnAmount)
+        : null;
+    return (
+                    <li key={a.id} className="flex items-start justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[var(--foreground)]">
+                            {a.institution}
+                            {a.accountLabel ? (
+                              <span className="font-normal text-[var(--muted-foreground)]">
+                                {" "}· {a.accountLabel}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${status.className}`}
+                          >
+                            {status.label}
+                          </span>
+                        </div>
+                        {a.withdrawnAmount > 0 && a.expectedAmount > 0 ? (
+                          <div className="mt-1.5 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-[var(--secondary)]">
+                            <div
+                              style={{ width: `${Math.min(100, (a.withdrawnAmount / a.expectedAmount) * 100)}%` }}
+                              className="h-full rounded-full bg-[var(--primary)]"
+                            />
+                          </div>
+                        ) : null}
+                        {a.withdrawnAmount > 0 ? (
+                          <p className="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
+                            Withdrawn {money(a.withdrawnAmount)}
+                            {leftInAccount !== null ? ` · ${money(leftInAccount)} left in account` : ""}
+                          </p>
+                        ) : null}
+                        {a.notes ? (
+                          <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{a.notes}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span
+                          className={`mr-1 text-sm font-semibold tabular-nums ${
+                            a.amountStatus === "UNKNOWN"
+                              ? "text-xs font-normal text-[var(--muted-foreground)]"
+                              : "text-[var(--foreground)]"
+                          }`}
+                        >
+                          {accountAmountText(a, money)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${a.institution}`}
+                          onClick={() => setAccountModal({ open: true, editing: a })}
+                          className={iconButton}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <DeleteButton
+                          armed={armedDelete === a.id}
+                          label={a.institution}
+                          onArm={() => setArmedDelete(a.id)}
+                          onConfirm={() => void remove(`/api/estate/accounts/${a.id}`, "Account")}
+                        />
+                      </div>
+                    </li>
+    );
+  };
 
   return (
     <AppShell onDataReset={reload}>
@@ -199,7 +288,7 @@ export function EstatePageView({ initialData }: { initialData: EstatePayload }) 
         ) : (
           <>
             <section className="surface-clay rounded-2xl p-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Kpi
                   label="Recovered so far"
                   value={money(summary.recoveredTotal)}
@@ -217,6 +306,11 @@ export function EstatePageView({ initialData }: { initialData: EstatePayload }) 
                   tone="accent"
                 />
                 <Kpi
+                  label="Total known estate"
+                  value={money(knownTotal)}
+                  sub="Recovered + still to recover"
+                />
+                <Kpi
                   label="Accounts recovered"
                   value={`${summary.recoveredAccounts} of ${summary.totalAccounts}`}
                   sub={
@@ -232,73 +326,39 @@ export function EstatePageView({ initialData }: { initialData: EstatePayload }) 
                   className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
                 />
               </div>
-              <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">
-                Approximate balances are included in “Still to recover”. Unknown ones are not.
-              </p>
+              <div className="mt-1.5 flex flex-wrap justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
+                <span className="font-semibold tabular-nums text-[var(--primary)]">
+                  {progressPct.toFixed(0)}% recovered
+                </span>
+                <span>Approximate balances are counted; unknown ones are not.</span>
+              </div>
             </section>
 
             <section className="surface-clay rounded-2xl p-5">
               <h2 className="font-editorial text-lg font-semibold text-[var(--foreground)]">
-                Accounts
+                Where the money is now
               </h2>
-              <ul className="mt-3 divide-y divide-[var(--border)]">
-                {accounts.map((a) => {
-                  const status = ACCOUNT_STATUS_META[a.status];
-                  const leftInAccount =
-                    a.withdrawnAmount > 0 && a.amountStatus !== "UNKNOWN"
-                      ? Math.max(0, a.expectedAmount - a.withdrawnAmount)
-                      : null;
+              <p className="text-xs text-[var(--muted-foreground)]">
+                Recovered money by who is holding it. Set “Money held by” on each entry.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {holders.map((h) => {
+                  const pct = summary.recoveredTotal > 0 ? (h.amount / summary.recoveredTotal) * 100 : 0;
                   return (
-                    <li key={a.id} className="flex items-start justify-between gap-3 py-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-[var(--foreground)]">
-                            {a.institution}
-                            {a.accountLabel ? (
-                              <span className="font-normal text-[var(--muted-foreground)]">
-                                {" "}· {a.accountLabel}
-                              </span>
-                            ) : null}
+                    <li key={h.label}>
+                      <div className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className={h.isUnset ? "text-[var(--muted-foreground)]" : "font-medium text-[var(--foreground)]"}>
+                          {h.label}
+                          <span className="ml-1.5 text-xs font-normal text-[var(--muted-foreground)]">
+                            {h.count} {h.count === 1 ? "entry" : "entries"}
                           </span>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${status.className}`}
-                          >
-                            {status.label}
-                          </span>
-                        </div>
-                        {a.withdrawnAmount > 0 ? (
-                          <p className="mt-0.5 text-xs tabular-nums text-[var(--muted-foreground)]">
-                            Withdrawn {money(a.withdrawnAmount)}
-                            {leftInAccount !== null ? ` · ${money(leftInAccount)} left in account` : ""}
-                          </p>
-                        ) : null}
-                        {a.notes ? (
-                          <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{a.notes}</p>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <span
-                          className={`mr-1 text-sm font-semibold tabular-nums ${
-                            a.amountStatus === "UNKNOWN"
-                              ? "text-xs font-normal text-[var(--muted-foreground)]"
-                              : "text-[var(--foreground)]"
-                          }`}
-                        >
-                          {accountAmountText(a, money)}
                         </span>
-                        <button
-                          type="button"
-                          aria-label={`Edit ${a.institution}`}
-                          onClick={() => setAccountModal({ open: true, editing: a })}
-                          className={iconButton}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <DeleteButton
-                          armed={armedDelete === a.id}
-                          label={a.institution}
-                          onArm={() => setArmedDelete(a.id)}
-                          onConfirm={() => void remove(`/api/estate/accounts/${a.id}`, "Account")}
+                        <span className="font-semibold tabular-nums text-[var(--foreground)]">{money(h.amount)}</span>
+                      </div>
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--secondary)]">
+                        <div
+                          style={{ width: `${pct}%` }}
+                          className={`h-full rounded-full ${h.isUnset ? "bg-[var(--muted-foreground)]/40" : "bg-[var(--primary)]"}`}
                         />
                       </div>
                     </li>
@@ -306,6 +366,36 @@ export function EstatePageView({ initialData }: { initialData: EstatePayload }) 
                 })}
               </ul>
             </section>
+
+            <section className="surface-clay rounded-2xl p-5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-editorial text-lg font-semibold text-[var(--foreground)]">
+                  Still to recover
+                </h2>
+                <span className="text-sm font-semibold tabular-nums text-[#953D00] dark:text-[#FCBB00]">
+                  {money(summary.pendingKnown)}
+                  {summary.pendingUnknownCount > 0 ? " + unknown" : ""}
+                </span>
+              </div>
+              {openAccounts.length === 0 ? (
+                <p className="mt-2 text-xs text-[var(--muted-foreground)]">Every account is recovered.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-[var(--border)]">
+                  {openAccounts.map((a) => renderAccount(a))}
+                </ul>
+              )}
+            </section>
+
+            {doneAccounts.length > 0 ? (
+              <section className="surface-clay rounded-2xl p-5">
+                <h2 className="font-editorial text-lg font-semibold text-[var(--foreground)]">
+                  Recovered accounts
+                </h2>
+                <ul className="mt-2 divide-y divide-[var(--border)]">
+                  {doneAccounts.map((a) => renderAccount(a))}
+                </ul>
+              </section>
+            ) : null}
 
             {ENTRY_KIND_OPTIONS.map((kind) => {
               const rows = entries.filter((e) => e.kind === kind);
